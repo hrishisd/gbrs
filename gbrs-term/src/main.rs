@@ -84,6 +84,10 @@ fn main() -> anyhow::Result<()> {
     if !has_release_events {
         eprintln!("{INPUT_HINT}");
     }
+    let log = terminal::log_path();
+    if std::fs::metadata(&log).is_ok_and(|m| m.len() > 0) {
+        eprintln!("Emulator messages are in {}", log.display());
+    }
     if args.stats {
         eprintln!(
             "{:.2} fps, {} of {} frames skipped, {:.0} bytes per written frame",

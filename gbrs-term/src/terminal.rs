@@ -1,9 +1,12 @@
 //! Terminal setup and teardown, and the thread that writes frames to the terminal.
 
+use std::fs::File;
 use std::io::{self, Write};
-use std::os::fd::BorrowedFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::Mutex;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -28,6 +31,8 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static KEYBOARD_FLAGS_PUSHED: AtomicBool = AtomicBool::new(false);
 /// True if we may have shown a kitty graphics picture, which must be deleted on exit.
 static GRAPHICS: AtomicBool = AtomicBool::new(false);
+/// The real stderr, while stderr goes to the log file.
+static SAVED_STDERR: Mutex<Option<OwnedFd>> = Mutex::new(None);
 
 /// How long to wait for the terminal to answer `query`. Every terminal answers within
 /// milliseconds; this only matters for one that never answers.
@@ -55,6 +60,9 @@ impl Terminal {
             has_release_events: false,
             use_graphics: false,
         };
+        // The emulator core prints warnings to stderr, which would land in the picture. If the
+        // log can't be created, they do.
+        let _ = redirect_stderr();
         execute!(
             io::stdout(),
             terminal::EnterAlternateScreen,
@@ -122,6 +130,23 @@ fn restore() {
         terminal::LeaveAlternateScreen,
     );
     let _ = terminal::disable_raw_mode();
+    if let Some(stderr) = SAVED_STDERR.lock().ok().and_then(|mut s| s.take()) {
+        let _ = rustix::stdio::dup2_stderr(stderr);
+    }
+}
+
+/// Where stderr goes while the game runs.
+pub fn log_path() -> PathBuf {
+    std::env::temp_dir().join("gbrs-term.log")
+}
+
+/// Points stderr at a new, empty `log_path()` file, until `restore`.
+fn redirect_stderr() -> io::Result<()> {
+    let log = File::create(log_path())?;
+    let stderr = rustix::io::dup(io::stderr().as_fd())?;
+    rustix::stdio::dup2_stderr(&log)?;
+    *SAVED_STDERR.lock().unwrap() = Some(stderr);
+    Ok(())
 }
 
 /// Asks the terminal about kitty keyboard flags, and kitty graphics if `graphics`, and returns
