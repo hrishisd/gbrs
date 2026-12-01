@@ -13,9 +13,9 @@ use clap::Parser;
 use gbrs::joypad;
 use gbrs::Color;
 
-const FPS: u32 = 60;
-const NANOS_PER_FRAME: u64 = 1_000_000_000 / FPS as u64;
-const FRAME_DURATION: time::Duration = time::Duration::from_nanos(NANOS_PER_FRAME);
+/// Real hardware runs one frame of `CYCLES_PER_FRAME` cycles at 4194304 Hz (about 59.73 fps).
+const FRAME_DURATION: time::Duration =
+    time::Duration::from_nanos(gbrs::CYCLES_PER_FRAME as u64 * 1_000_000_000 / 4_194_304);
 use gbrs::mmu::Memory;
 
 /// A Game Boy emulator

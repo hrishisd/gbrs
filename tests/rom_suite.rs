@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 const T_CYCLES_PER_SECOND: u64 = 4_194_304;
-const T_CYCLES_PER_FRAME: u64 = 70_224;
+const T_CYCLES_PER_FRAME: u64 = gbrs::CYCLES_PER_FRAME as u64;
 /// The DMG boot ROM takes about 23.6M T-cycles. Allow about twice that.
 const BOOT_ROM_MAX_CYCLES: u64 = 10 * T_CYCLES_PER_SECOND;
 const SUITE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/rom_suite");
