@@ -1,7 +1,12 @@
 # gbrs-term
 
-Play Game Boy games in a terminal. Each character cell shows two pixels with the half-block
-characters `▀ ▄ █`, so the full 160x144 screen needs **160 columns x 72 rows**.
+Play Game Boy games in a terminal. In kitty and Ghostty (the terminals graphics are tested
+in), the screen is a sharp picture filling the window, drawn with the
+[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Other terminals
+that say they support the protocol get the picture too, and may work; if one looks wrong, use
+`--renderer text`. All other terminals, and anything inside tmux, get text: each character
+cell shows two pixels with the half-block characters `▀ ▄ █`, so the full 160x144 screen needs
+**160 columns x 72 rows**.
 
 ```sh
 cargo run --release -p gbrs-term -- path/to/game.gb
@@ -10,7 +15,8 @@ cargo run --release -p gbrs-term -- --help
 ```
 
 Options: `--palette green|gray` (default green), `--save <file>` to load a save state,
-`--stats` to print the frame rate and bytes written on exit.
+`--stats` to print the frame rate and bytes written on exit, `--renderer auto|kitty|text` to
+choose graphics or text (default auto: graphics if the terminal supports them).
 
 ## Keys
 
@@ -39,9 +45,12 @@ gbrs-term prints a hint about this on exit.
 
 ## Terminal size
 
-The window must be at least 160x72 cells. If it is smaller, the game pauses and shows the size
-it needs; it carries on by itself once the window is big enough. Programs can't change the
-terminal's font size, so you have to make it fit:
+With graphics, any window of at least 160x144 pixels works: the picture is scaled to the
+largest size that fits.
+
+With text, the window must be at least 160x72 cells. If it is smaller, the game pauses and
+shows the size it needs; it carries on by itself once the window is big enough. Programs can't
+change the terminal's font size, so you have to make it fit:
 
 - Make the font smaller (Cmd- on macOS) or the window bigger.
 - Ghostty on a laptop: 72 rows only fit with a font size of about 9 (MacBook Air/Pro 14") or
@@ -58,11 +67,15 @@ terminal's font size, so you have to make it fit:
   second. After each frame it draws, unless the terminal is still busy with the previous
   frame; then the frame is skipped, so a slow terminal never slows the game down.
 - `terminal.rs`: sets up the terminal (raw mode, alternate screen, no cursor, no line wrap,
-  key release reporting) and restores it on exit, on errors and on panics. Frames are written
-  by a separate thread, one `write` per frame, wrapped in synchronized output so the terminal
-  never shows half a frame.
-- `render.rs` and `halfblock.rs`: turn a frame into terminal output. Only cells that changed
-  since the last drawn frame are sent, and colours are only sent when they change. A static
-  screen costs 0 bytes; a scrolling scene a few KB per frame.
-- `screen.rs`: centring the game, and the "too small" message.
+  key release reporting) and restores it on exit, on errors and on panics. At startup it asks
+  the terminal, in one round trip, whether it reports key releases and supports kitty
+  graphics. Frames are written by a separate thread, one `write` per frame, wrapped in
+  synchronized output so the terminal never shows half a frame.
+- `render.rs`: the renderers, which turn a frame into terminal output. Both send nothing when
+  the screen is unchanged.
+  - `kitty.rs`: scales the frame itself (nearest neighbour; terminals would blur it) to the
+    exact pixel size it is shown at, and sends it as a 2-bit PNG of 10-30 KB.
+  - `halfblock.rs`: only cells that changed since the last drawn frame are sent, and colours
+    are only sent when they change. A scrolling scene costs a few KB per frame.
+- `screen.rs`: the terminal size, centring the game, and the "too small" message.
 - `input.rs`: key bindings and the held-key logic.
