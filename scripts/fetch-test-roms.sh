@@ -23,7 +23,7 @@ fi
 
 if [ ! -f "$ZIP" ]; then
   echo "Downloading $URL"
-  curl -sSfL -o "$ZIP.part" "$URL"
+  curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors -o "$ZIP.part" "$URL"
   mv "$ZIP.part" "$ZIP"
 fi
 
