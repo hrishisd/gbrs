@@ -26,3 +26,13 @@ path = "src/lib.rs"
 [[bin]]
 name = "gbrs"
 path = "src/main.rs"
+
+[dev-dependencies]
+libtest-mimic = "0.8"
+png = "0.17"
+
+# Test-ROM regression suite. See tests/rom_suite/README.md.
+[[test]]
+name = "rom_suite"
+path = "tests/rom_suite.rs"
+harness = false

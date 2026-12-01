@@ -1,5 +1,3 @@
-use std::assert_matches::assert_matches;
-
 use enumset::EnumSet;
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
@@ -399,7 +397,7 @@ impl Ppu {
                     } else {
                         lcd_line as i16 - obj_lcd_y
                     };
-                    assert_matches!(line_idx, 0..=15, "BUG: invalid result while calculating idx of object tile line, line: {}, obj: {:?}",lcd_line, obj);
+                    assert!(matches!(line_idx, 0..=15), "BUG: invalid result while calculating idx of object tile line, line: {}, obj: {:?}",lcd_line, obj);
                     line_idx as usize
                 };
 
@@ -680,9 +678,8 @@ impl DisplayLine {
     }
 
     pub fn pixel_at(&self, idx: u8) -> Color {
-        assert_matches!(
-            idx,
-            0..=159,
+        assert!(
+            matches!(idx, 0..=159),
             "Out of range idx while indexing into display line: {idx}"
         );
         let byte_idx = idx >> 2;
@@ -694,9 +691,8 @@ impl DisplayLine {
     }
 
     fn set_pixel(&mut self, idx: u8, color: Color) {
-        assert_matches!(
-            idx,
-            0..=159,
+        assert!(
+            matches!(idx, 0..=159),
             "Out of range idx while indexing into display line: {idx}"
         );
         let byte_idx = idx >> 2;
@@ -746,9 +742,8 @@ impl TileByteIdx {
                 // y6..y0 used to get tile within block
                 // z3..z0 used to get idx of byte within tile
                 let block_idx = ((addr & 0b1_1000_0000_0000) >> 11) as usize;
-                assert_matches!(
-                    block_idx,
-                    0 | 1 | 2,
+                assert!(
+                    matches!(block_idx, 0 | 1 | 2),
                     "BUG: Invalid tile block ID {block_idx}"
                 );
                 let tile_idx = (addr as usize >> 4) % 128;
