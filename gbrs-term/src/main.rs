@@ -1,7 +1,9 @@
-//! Terminal frontend for gbrs: plays Game Boy games in a terminal using half-block text.
+//! Terminal frontend for gbrs: plays Game Boy games in a terminal, drawn with kitty graphics
+//! or half-block text.
 
 mod halfblock;
 mod input;
+mod kitty;
 mod render;
 mod screen;
 mod terminal;
@@ -15,8 +17,9 @@ use crossterm::event::{self, Event, KeyEventKind};
 
 use halfblock::HalfBlock;
 use input::{Action, HeldKeys};
-use render::{Frame, Palette, Renderer};
-use screen::Layout;
+use kitty::Kitty;
+use render::{Choice, Frame, Palette, Renderer};
+use screen::Size;
 use terminal::{Terminal, Writer, BEGIN_FRAME, END_FRAME};
 
 /// Real hardware runs one frame of `CYCLES_PER_FRAME` cycles at 4194304 Hz (about 59.73 fps).
@@ -40,6 +43,10 @@ struct Cli {
     /// Screen colours
     #[arg(long, value_enum, default_value_t = Palette::Green)]
     palette: Palette,
+
+    /// How to draw the screen
+    #[arg(long, value_enum, default_value_t = Choice::Auto)]
+    renderer: Choice,
 
     /// Print frame rate and bytes written when exiting
     #[arg(long)]
@@ -71,10 +78,9 @@ fn main() -> anyhow::Result<()> {
         }
         None => gbrs::Emulator::for_rom(&rom, &args.rom_path),
     };
-    let renderer = Renderer::HalfBlock(HalfBlock::new(args.palette.colors()));
 
     // `play` restores the terminal before returning, so we can print afterwards.
-    let (stats, has_release_events) = play(emu, renderer)?;
+    let (stats, has_release_events) = play(emu, args.renderer, args.palette)?;
     if !has_release_events {
         eprintln!("{INPUT_HINT}");
     }
@@ -91,11 +97,20 @@ fn main() -> anyhow::Result<()> {
 }
 
 /// Runs the game until the player quits. Returns the stats and whether key releases worked.
-fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stats, bool)> {
+fn play(
+    mut emu: gbrs::Emulator,
+    choice: Choice,
+    palette: Palette,
+) -> anyhow::Result<(Stats, bool)> {
     // Dropped in reverse order: the writer finishes its last frame, then the terminal is
     // restored.
-    let terminal = Terminal::setup().context("Failed to set up the terminal")?;
+    let terminal = Terminal::setup(choice).context("Failed to set up the terminal")?;
     let mut writer = Writer::spawn();
+    let mut renderer = if terminal.use_graphics {
+        Renderer::Kitty(Kitty::new(palette.colors()))
+    } else {
+        Renderer::HalfBlock(HalfBlock::new(palette.colors()))
+    };
 
     let mut keys = HeldKeys::new(terminal.has_release_events);
     let mut stats = Stats::default();
@@ -132,15 +147,15 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
 
         // Any resize means a full clear and repaint. Checking every frame is one cheap
         // ioctl, and catches resizes however they happen.
-        let size = crossterm::terminal::size()?;
+        let size = Size::current()?;
         if last_size != Some(size) {
             last_size = Some(size);
             repaint = true;
         }
 
         // Emulation pauses while the game doesn't fit.
-        let layout = screen::layout(size, renderer.size_needed());
-        if let Layout::Fits { .. } = layout {
+        let fits = renderer.fits(size);
+        if fits {
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
             emu.run_frame();
             stats.emulated_frames += 1;
@@ -150,7 +165,7 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
         match writer.idle_buffer()? {
             Some(mut buffer) => {
                 let frame = emu.resolve_display();
-                draw(&mut buffer, &mut renderer, &frame, layout, size, repaint);
+                draw(&mut buffer, &mut renderer, &frame, fits, size, repaint);
                 repaint = false;
                 if !buffer.is_empty() {
                     stats.frames_written += 1;
@@ -174,22 +189,20 @@ fn draw(
     out: &mut Vec<u8>,
     renderer: &mut Renderer,
     frame: &Frame,
-    layout: Layout,
-    size: (u16, u16),
+    fits: bool,
+    size: Size,
     repaint: bool,
 ) {
     let begin = out.len();
     out.extend_from_slice(BEGIN_FRAME);
     let start = out.len();
     if repaint {
-        // Reset colours first, so the clear uses the default background.
-        out.extend_from_slice(b"\x1b[0m\x1b[2J");
-        renderer.invalidate();
+        renderer.clear(out);
     }
-    match layout {
-        Layout::Fits { left, top } => renderer.draw(frame, left, top, out),
-        Layout::TooSmall if repaint => screen::too_small_message(size, renderer.size_needed(), out),
-        Layout::TooSmall => {}
+    if fits {
+        renderer.draw(frame, size, out);
+    } else if repaint {
+        renderer.too_small_message(size, out);
     }
     if out.len() == start {
         out.truncate(begin); // Nothing changed: write nothing at all.

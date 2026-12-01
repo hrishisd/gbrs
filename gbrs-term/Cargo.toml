@@ -14,3 +14,6 @@ crossterm = "0.29"
 clap = { version = "4.5", features = ["derive"] }
 enumset = "1"
 anyhow = "1.0.93"
+base64 = "0.22"
+png = "0.17"
+rustix = { version = "1", features = ["event"] }

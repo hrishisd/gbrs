@@ -1,15 +1,22 @@
 //! Terminal setup and teardown, and the thread that writes frames to the terminal.
 
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
 use crossterm::event::{
     DisableFocusChange, EnableFocusChange, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
 };
 use crossterm::{cursor, execute, style, terminal};
+use rustix::event::{poll, PollFd, PollFlags};
+
+use crate::kitty;
+use crate::render::Choice;
+use crate::screen::Size;
 
 /// Synchronized output: the terminal shows everything between these two at once.
 pub const BEGIN_FRAME: &[u8] = b"\x1b[?2026h";
@@ -19,23 +26,32 @@ pub const END_FRAME: &[u8] = b"\x1b[?2026l";
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 /// True while we have kitty keyboard flags pushed.
 static KEYBOARD_FLAGS_PUSHED: AtomicBool = AtomicBool::new(false);
+/// True if we may have shown a kitty graphics picture, which must be deleted on exit.
+static GRAPHICS: AtomicBool = AtomicBool::new(false);
+
+/// How long to wait for the terminal to answer `query`. Every terminal answers within
+/// milliseconds; this only matters for one that never answers.
+const QUERY_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Restores the terminal when dropped, including when unwinding from a panic.
 pub struct Terminal {
     /// Whether the terminal reports key releases (kitty keyboard protocol).
     pub has_release_events: bool,
+    /// Whether to draw with kitty graphics, from `--renderer` and what the terminal supports.
+    pub use_graphics: bool,
 }
 
 impl Terminal {
     /// Raw mode, alternate screen, hidden cursor, no line wrapping, focus events, and the
-    /// kitty keyboard protocol if the terminal supports it.
-    pub fn setup() -> io::Result<Terminal> {
+    /// kitty keyboard protocol if the terminal supports it. Also decides `use_graphics`.
+    pub fn setup(renderer: Choice) -> io::Result<Terminal> {
         install_panic_hook();
         terminal::enable_raw_mode()?;
         ACTIVE.store(true, Ordering::SeqCst);
         // From here on, returning early drops `term`, which restores the terminal.
         let mut term = Terminal {
             has_release_events: false,
+            use_graphics: false,
         };
         execute!(
             io::stdout(),
@@ -44,8 +60,20 @@ impl Terminal {
             terminal::DisableLineWrap,
             EnableFocusChange,
         )?;
-        // Asks the terminal and waits for its answer, so it must come after raw mode.
-        if terminal::supports_keyboard_enhancement().unwrap_or(false) {
+        // Graphics need the size in pixels, and don't survive tmux (it would need passthrough
+        // and placeholders), so don't even ask then.
+        let ask_graphics = renderer == Choice::Auto
+            && std::env::var_os("TMUX").is_none()
+            && Size::current().is_ok_and(|s| s.width > 0 && s.height > 0);
+        // Raw mode is needed to read the answers.
+        let replies = query(ask_graphics).unwrap_or_default();
+        term.use_graphics = match renderer {
+            Choice::Auto => ask_graphics && kitty::supported(&replies),
+            Choice::Kitty => true,
+            Choice::Text => false,
+        };
+        GRAPHICS.store(term.use_graphics, Ordering::SeqCst);
+        if has_keyboard_flags(&replies) {
             execute!(
                 io::stdout(),
                 PushKeyboardEnhancementFlags(
@@ -77,6 +105,9 @@ fn restore() {
     // Nothing useful can be done if these fail, so errors are ignored.
     // End a synchronized update in case a panic interrupted one.
     let _ = out.write_all(END_FRAME);
+    if GRAPHICS.swap(false, Ordering::SeqCst) {
+        let _ = out.write_all(kitty::DELETE);
+    }
     if KEYBOARD_FLAGS_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = execute!(out, PopKeyboardEnhancementFlags);
     }
@@ -89,6 +120,51 @@ fn restore() {
         terminal::LeaveAlternateScreen,
     );
     let _ = terminal::disable_raw_mode();
+}
+
+/// Asks the terminal about kitty keyboard flags, and kitty graphics if `graphics`, and returns
+/// the raw answers. The query ends with DA1 (primary device attributes), which every terminal
+/// answers, and answers in order: once its answer is in, so are any others.
+fn query(graphics: bool) -> io::Result<Vec<u8>> {
+    let mut tty = File::options().read(true).write(true).open("/dev/tty")?;
+    let mut query = Vec::new();
+    if graphics {
+        query.extend_from_slice(kitty::QUERY);
+    }
+    query.extend_from_slice(b"\x1b[?u\x1b[c");
+    tty.write_all(&query)?;
+    let deadline = Instant::now() + QUERY_TIMEOUT;
+    let mut replies = Vec::new();
+    while !private_csi_finals(&replies).any(|end| end == b'c') {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let mut fds = [PollFd::new(&tty, PollFlags::IN)];
+        if left.is_zero() || poll(&mut fds, Some(&left.try_into().unwrap()))? == 0 {
+            break;
+        }
+        let mut buf = [0; 1024];
+        let n = tty.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        replies.extend_from_slice(&buf[..n]);
+    }
+    Ok(replies)
+}
+
+/// Whether `replies` has an answer to the kitty keyboard flags query: `CSI ? flags u`.
+fn has_keyboard_flags(replies: &[u8]) -> bool {
+    private_csi_finals(replies).any(|end| end == b'u')
+}
+
+/// The final byte of each `CSI ? number;number... X` in `bytes`, e.g. `c` for DA1's answer.
+fn private_csi_finals(bytes: &[u8]) -> impl Iterator<Item = u8> + '_ {
+    (0..bytes.len()).filter_map(|i| {
+        let params = bytes[i..].strip_prefix(b"\x1b[?")?;
+        params
+            .iter()
+            .find(|b| !(b.is_ascii_digit() || **b == b';'))
+            .copied()
+    })
 }
 
 /// Restore the terminal before the panic message is printed, so the message is readable.
@@ -172,5 +248,23 @@ impl Drop for Writer {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_keyboard_flags_and_da1_replies() {
+        let kitty = b"\x1b[?0u\x1b_Gi=31;OK\x1b\\\x1b[?62;c";
+        assert!(has_keyboard_flags(kitty));
+        assert_eq!(private_csi_finals(kitty).collect::<Vec<_>>(), b"uc");
+        // xterm: DA1 only.
+        let xterm = b"\x1b[?64;1;2;6;9;15;16;17;18;21;22;28c";
+        assert!(!has_keyboard_flags(xterm));
+        assert_eq!(private_csi_finals(xterm).collect::<Vec<_>>(), b"c");
+        // Incomplete: no final byte yet.
+        assert_eq!(private_csi_finals(b"\x1b[?62;2").count(), 0);
     }
 }

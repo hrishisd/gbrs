@@ -1,7 +1,8 @@
-//! Turns emulator frames into terminal output. Only the half-block renderer exists today;
-//! another one (e.g. kitty graphics) becomes a second `Renderer` variant.
+//! Turns emulator frames into terminal output, as half-block text or kitty graphics.
 
 use crate::halfblock::{self, HalfBlock};
+use crate::kitty::{self, Kitty};
+use crate::screen::{self, Layout, Size};
 
 /// One emulator frame: 144 rows of 160 pixels.
 pub type Frame = [[gbrs::Color; 160]; 144];
@@ -27,30 +28,87 @@ impl Palette {
     }
 }
 
+/// Which renderer to use (`--renderer`).
+#[derive(Clone, Copy, Debug, PartialEq, clap::ValueEnum)]
+pub enum Choice {
+    /// Kitty graphics if the terminal supports them, else text
+    Auto,
+    /// Kitty graphics
+    Kitty,
+    /// Half-block text
+    Text,
+}
+
 pub enum Renderer {
     HalfBlock(HalfBlock),
+    Kitty(Kitty),
 }
 
 impl Renderer {
-    /// Terminal size in cells (columns, rows) the renderer needs to show the whole screen.
-    pub fn size_needed(&self) -> (u16, u16) {
+    /// Whether the whole game screen fits in a terminal of `size`.
+    pub fn fits(&self, size: Size) -> bool {
         match self {
-            Renderer::HalfBlock(_) => (halfblock::COLS, halfblock::ROWS),
+            Renderer::HalfBlock(_) => text_layout(size) != Layout::TooSmall,
+            Renderer::Kitty(_) => kitty::placement(size).is_some(),
         }
     }
 
-    /// Forget what the terminal shows, so the next `draw` repaints everything.
-    pub fn invalidate(&mut self) {
+    /// Appends the bytes that clear the screen, and forgets what it showed, so the next `draw`
+    /// repaints everything.
+    pub fn clear(&mut self, out: &mut Vec<u8>) {
         match self {
             Renderer::HalfBlock(r) => r.invalidate(),
+            Renderer::Kitty(r) => {
+                out.extend_from_slice(kitty::DELETE);
+                r.invalidate();
+            }
+        }
+        // Reset colours first, so the clear uses the default background.
+        out.extend_from_slice(b"\x1b[0m\x1b[2J");
+    }
+
+    /// Appends the bytes that show `frame`, centred in a terminal of `size`. Appends nothing if
+    /// the terminal already shows it, or it doesn't fit. Everything appended must reach the
+    /// terminal.
+    pub fn draw(&mut self, frame: &Frame, size: Size, out: &mut Vec<u8>) {
+        match self {
+            Renderer::HalfBlock(r) => {
+                if let Layout::Fits { left, top } = text_layout(size) {
+                    r.draw(frame, left, top, out);
+                }
+            }
+            Renderer::Kitty(r) => {
+                if let Some(place) = kitty::placement(size) {
+                    r.draw(frame, place, out);
+                }
+            }
         }
     }
 
-    /// Appends the bytes that show `frame` with its top-left corner at cell (`left`, `top`).
-    /// Everything appended must reach the terminal.
-    pub fn draw(&mut self, frame: &Frame, left: u16, top: u16, out: &mut Vec<u8>) {
-        match self {
-            Renderer::HalfBlock(r) => r.draw(frame, left, top, out),
-        }
+    /// Appends the message saying the terminal is too small, and what it needs.
+    pub fn too_small_message(&self, size: Size, out: &mut Vec<u8>) {
+        let (cols, rows) = (size.cols, size.rows);
+        let (need, hint) = match self {
+            Renderer::HalfBlock(_) => (
+                format!(
+                    "Needs {}x{}, currently {cols}x{rows}",
+                    halfblock::COLS,
+                    halfblock::ROWS
+                ),
+                "Enlarge the window or make the font smaller",
+            ),
+            Renderer::Kitty(_) => (
+                format!(
+                    "Needs 160x144 pixels, currently {}x{}",
+                    size.width, size.height
+                ),
+                "Enlarge the window",
+            ),
+        };
+        screen::too_small_message((cols, rows), [&need, hint], out);
     }
+}
+
+fn text_layout(size: Size) -> Layout {
+    screen::layout((size.cols, size.rows), (halfblock::COLS, halfblock::ROWS))
 }
