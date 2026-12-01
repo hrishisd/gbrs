@@ -73,9 +73,11 @@ impl Terminal {
             EnableFocusChange,
         )?;
         // Graphics need the size in pixels, and don't survive tmux (it would need passthrough
-        // and placeholders), so don't even ask then.
+        // and placeholders), so don't even ask then. iTerm2 answers the query but draws the
+        // images too slowly for 60 fps (it lagged badly in testing), so it gets text too.
         let ask_graphics = renderer == Choice::Auto
             && std::env::var_os("TMUX").is_none()
+            && std::env::var_os("TERM_PROGRAM").is_none_or(|p| p != "iTerm.app")
             && Size::current().is_ok_and(|s| s.width > 0 && s.height > 0);
         // Raw mode is needed to read the answers.
         let replies = query(ask_graphics).unwrap_or_default();

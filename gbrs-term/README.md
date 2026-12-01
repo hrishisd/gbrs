@@ -4,8 +4,8 @@ Play Game Boy games in a terminal. In kitty and Ghostty (the terminals graphics 
 in), the screen is a sharp picture filling the window, drawn with the
 [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Other terminals
 that say they support the protocol get the picture too, and may work; if one looks wrong, use
-`--renderer text`. All other terminals, and anything inside tmux, get text: each character
-cell shows two pixels with the half-block characters `▀ ▄ █`, so the full 160x144 screen needs
+`--renderer text`. All other terminals, iTerm2 (its image drawing is too slow for 60 fps;
+`--renderer kitty` forces it), and anything inside tmux get text: each character cell shows two pixels with the half-block characters `▀ ▄ █`, so the full 160x144 screen needs
 **160 columns x 72 rows**.
 
 ```sh
