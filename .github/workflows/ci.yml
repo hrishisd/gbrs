@@ -20,6 +20,7 @@ jobs:
         # macOS too, to confirm the expected results are identical on the owner's platform.
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -46,9 +47,10 @@ jobs:
             !target/rom-suite
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
+      # Only the zip is cached; the fetch script checks its SHA-256 and unzips it.
       - uses: actions/cache@v4
         with:
-          path: target/test-roms
+          path: target/test-roms/*.zip
           key: test-roms-${{ hashFiles('scripts/fetch-test-roms.sh') }}
 
       - name: Fetch test ROMs

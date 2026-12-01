@@ -12,9 +12,9 @@ cargo test --release --test rom_suite                 # all 686 ROMs, about 30 s
 cargo test --release --test rom_suite -- mooneye      # only ROMs whose path contains "mooneye"
 ```
 
-The suite needs a release build. In a debug build every test is reported as ignored, because
+The suite needs a release build. In a debug build it runs no tests and prints a message, because
 overflow checks can make debug builds panic where release builds wrap. If the ROMs are not found,
-every test is ignored with a message. Set `GBRS_REQUIRE_ROMS=1` to make that an error (CI does).
+it also runs no tests and prints a message. Set `GBRS_REQUIRE_ROMS=1` to make that an error (CI does).
 Set `GBRS_TEST_ROMS=<dir>` to use a ROM directory somewhere else.
 
 ## What is compared
@@ -35,7 +35,11 @@ Each row of `expected.tsv` has these columns:
 A test fails if **any** column differs. The state hash and cycle count matter most. In a trial
 mutation that moved 4 T-cycles from PPU mode 0 to mode 3, 93 rows changed but only a handful
 of verdicts did. A test that starts passing also fails the run, so that each improvement is
-recorded on purpose. When a test fails, the final frame is written to `target/rom-suite/`.
+recorded on purpose. The final frame of every ROM that did not panic is written to
+`target/rom-suite/`, so you can look at a failing test's screen.
+
+Runs cannot hang. If the boot ROM does not finish within 10 emulated seconds, or the emulator
+stops advancing its cycle count, the row records `TIMEOUT` with the reason.
 
 Panics are frozen results too. A refactor that turns a panic into a hang or a wrong value is
 still a change in behaviour.

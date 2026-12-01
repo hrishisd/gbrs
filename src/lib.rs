@@ -1,4 +1,3 @@
-#![allow(incomplete_features)]
 mod cartridge;
 pub mod cpu;
 pub mod joypad;

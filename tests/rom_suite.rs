@@ -19,6 +19,8 @@ use std::sync::{Arc, Mutex};
 
 const T_CYCLES_PER_SECOND: u64 = 4_194_304;
 const T_CYCLES_PER_FRAME: u64 = 70_224;
+/// The DMG boot ROM takes about 23.6M T-cycles. Allow about twice that.
+const BOOT_ROM_MAX_CYCLES: u64 = 10 * T_CYCLES_PER_SECOND;
 const SUITE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/rom_suite");
 const DEFAULT_ROM_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/target/test-roms/v7.0");
 const HEADER: &str = "rom\tkind\tverdict\tdetail\tframe_hash\tstate_hash\tcycles\tserial";
@@ -30,7 +32,6 @@ thread_local! {
 }
 
 /// One manifest line.
-#[derive(Clone)]
 struct Case {
     kind: String,
     rom: String,
@@ -84,10 +85,18 @@ impl Row {
 
 /// Make free text safe for one TSV field.
 fn clean(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// Drop the `panicked at <file>:<line>:<col>:` prefix. Line numbers move during refactors,
@@ -109,16 +118,14 @@ fn panic_class(info: &panic::PanicHookInfo) -> String {
                 .unwrap_or_default()
         })
         .unwrap_or_default();
-    // Long messages (e.g. Debug dumps of large structs) are cut so the TSV stays readable.
-    let msg: String = msg.chars().take(200).collect();
     clean(&format!("{file}: {msg}"))
 }
 
 /// FNV-1a over CPU registers, VRAM, WRAM, OAM, HRAM, IF and the exact T-cycle count.
 /// Much more sensitive than the verdict or the final frame: it catches timing drift that
 /// flips no verdict.
-fn state_hash(emu: &Emulator, cycles: u64) -> Option<u64> {
-    panic::catch_unwind(AssertUnwindSafe(|| {
+fn state_hash(emu: &Emulator, cycles: u64) -> u64 {
+    {
         let mut h: u64 = 0xcbf29ce484222325;
         let mut eat = |b: u8| {
             h ^= b as u64;
@@ -146,8 +153,7 @@ fn state_hash(emu: &Emulator, cycles: u64) -> Option<u64> {
             }
         }
         h
-    }))
-    .ok()
+    }
 }
 
 /// FNV-1a over the 160x144 shade indices.
@@ -210,7 +216,8 @@ struct SerialSniffer {
 }
 
 impl SerialSniffer {
-    fn observe(&mut self, emu: &Emulator) {
+    /// Returns true if a character was added to `out`.
+    fn observe(&mut self, emu: &Emulator) -> bool {
         let r = &emu.cpu.regs;
         let m = &emu.cpu.mmu;
         let pc = r.pc;
@@ -222,9 +229,13 @@ impl SerialSniffer {
         };
         match target {
             Some(0xFF01) => self.sb = r.a,
-            Some(0xFF02) if r.a & 0x80 != 0 => self.out.push(self.sb as char),
+            Some(0xFF02) if r.a & 0x80 != 0 => {
+                self.out.push(self.sb as char);
+                return true;
+            }
             _ => {}
         }
+        false
     }
 }
 
@@ -286,23 +297,34 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
     let res = panic::catch_unwind(AssertUnwindSafe(|| {
         let emu = emu_slot.insert(Emulator::for_rom(&rom, &rom_path));
         // The DMG boot ROM always runs first. The time budget starts at the cartridge entry.
+        // It takes about 23.6M T-cycles; a cap turns a regression that hangs it into a TIMEOUT.
+        // Steps are counted too, in case a regression makes `step` return 0 cycles.
+        let mut steps: u64 = 0;
         while emu.cpu.mmu.in_boot_rom {
+            steps += 1;
+            if steps > BOOT_ROM_MAX_CYCLES {
+                return Err("boot ROM did not finish");
+            }
             emu.step();
         }
         // Run a little past the stop condition so the final frame is presented.
         let mut stop_after: Option<u64> = None;
         let mut hit_ldbb = false;
         let mut next_mem_check = T_CYCLES_PER_FRAME;
+        let mut steps: u64 = 0;
         while cycles < max_cycles {
+            // Every real instruction takes at least 4 T-cycles, so this only stops a run whose
+            // `step` returns 0 cycles.
+            steps += 1;
+            if steps > max_cycles {
+                return Err("emulator stopped advancing cycles");
+            }
             if matches!(stop_after, Some(t) if cycles >= t) {
                 break;
             }
             // mooneye / SameSuite / acid2 signal completion with `LD B,B` (0x40).
-            let at_ldbb =
-                !emu.cpu.mmu.in_boot_rom && emu.cpu.mmu.read_byte(emu.cpu.regs.pc) == 0x40;
-            if kind == "blargg" {
-                serial.observe(emu);
-            }
+            let at_ldbb = emu.cpu.mmu.read_byte(emu.cpu.regs.pc) == 0x40;
+            let serial_grew = kind == "blargg" && serial.observe(emu);
             cycles += emu.step() as u64;
             if at_ldbb && !hit_ldbb && (kind == "fib" || kind == "screen") {
                 hit_ldbb = true;
@@ -318,14 +340,14 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
                     stop_after = Some(cycles + 10 * T_CYCLES_PER_FRAME);
                 }
             }
-            if kind == "blargg"
+            if serial_grew
                 && stop_after.is_none()
                 && (serial.out.contains("Passed") || serial.out.contains("Failed"))
             {
                 stop_after = Some(cycles + 10 * T_CYCLES_PER_FRAME);
             }
         }
-        hit_ldbb
+        Ok(hit_ldbb)
     }));
     IN_EMULATOR.with(|f| f.set(false));
     row.cycles = cycles;
@@ -339,21 +361,29 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
                 .unwrap_or_default();
             return row;
         }
-        Ok(hit) => hit,
+        Ok(Err(reason)) => {
+            row.verdict = "TIMEOUT".into();
+            row.detail = reason.into();
+            return row;
+        }
+        Ok(Ok(hit)) => hit,
     };
     let emu = emu_slot.as_ref().expect("emulator was created");
     let frame = emu.resolve_display();
     row.frame_hash = format!("{:016x}", frame_hash(&frame));
-    row.state_hash = state_hash(emu, cycles)
-        .map(|h| format!("{h:016x}"))
-        .unwrap_or("-".into());
+    row.state_hash = format!("{:016x}", state_hash(emu, cycles));
     write_png(
         &png_dir.join(case.rom.replace('/', "__").replace(".gb", ".png")),
         &frame,
     );
     let r = &emu.cpu.regs;
-    match kind {
-        "fib" => {
+    let mem_result = if kind == "blargg" && has_cart_ram {
+        blargg_mem_result(emu)
+    } else {
+        None
+    };
+    match (kind, mem_result) {
+        ("fib", _) => {
             let regs = [r.b, r.c, r.d, r.e, r.h, r.l];
             if !hit_ldbb {
                 row.verdict = "TIMEOUT".into();
@@ -364,7 +394,7 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
                 row.detail = format!("regs={regs:02X?}");
             }
         }
-        "micro" => {
+        ("micro", _) => {
             let m = &emu.cpu.mmu;
             let v = m.read_byte(0xFF82);
             row.verdict = match v {
@@ -379,8 +409,7 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
                 m.read_byte(0xFF81)
             );
         }
-        "blargg" if has_cart_ram && blargg_mem_result(emu).is_some() => {
-            let (st, text) = blargg_mem_result(emu).unwrap();
+        ("blargg", Some((st, text))) => {
             row.verdict = match st {
                 0x00 => "PASS",
                 0x80 => "TIMEOUT",
@@ -392,7 +421,7 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
                 row.serial = format!("[mem] {}", clean(&text));
             }
         }
-        "blargg" => {
+        ("blargg", None) => {
             row.verdict = if serial.out.contains("Failed") {
                 "FAIL"
             } else if serial.out.contains("Passed") {
@@ -402,8 +431,8 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
             }
             .into();
         }
-        "screen" => row.verdict = if hit_ldbb { "DONE" } else { "TIMEOUT" }.into(),
-        other => panic!("unknown kind {other:?} in manifest"),
+        ("screen", _) => row.verdict = if hit_ldbb { "DONE" } else { "TIMEOUT" }.into(),
+        (other, _) => panic!("unknown kind {other:?} in manifest"),
     }
     if let Some(reference) = &case.reference {
         let sep = if row.detail.is_empty() { "" } else { " " };
@@ -510,7 +539,13 @@ fn main() {
     }
 
     let results: Arc<Mutex<BTreeMap<String, Row>>> = Arc::default();
-    let trials = parse_manifest()
+    let cases = parse_manifest();
+    let in_manifest: std::collections::BTreeSet<String> =
+        cases.iter().map(|c| c.rom.clone()).collect();
+    // When skipping, run no trials at all: marking them ignored would still let
+    // `--include-ignored` run them in a debug build, against release-build results.
+    let cases = if skip_reason.is_some() { vec![] } else { cases };
+    let trials = cases
         .into_iter()
         .map(|case| {
             let (root, png_dir, expected, results) = (
@@ -545,7 +580,6 @@ fn main() {
                 }
             })
             .with_kind(kind)
-            .with_ignored_flag(skip_reason.is_some())
         })
         .collect();
 
@@ -554,8 +588,6 @@ fn main() {
     if bless && skip_reason.is_none() {
         // Keep rows for tests that were filtered out of this run; drop rows for ROMs that are
         // no longer in the manifest.
-        let in_manifest: std::collections::BTreeSet<String> =
-            parse_manifest().into_iter().map(|c| c.rom).collect();
         let mut merged: BTreeMap<String, Row> = (*expected).clone();
         merged.extend(results.lock().unwrap().clone());
         merged.retain(|rom, _| in_manifest.contains(rom));

@@ -3,5 +3,5 @@
 # to confirm `expected.tsv` does not change.
 [toolchain]
 channel = "1.97.0"
-components = ["rustfmt", "clippy"]
+components = ["rustfmt"]
 profile = "minimal"
