@@ -1,0 +1,687 @@
+rom	kind	verdict	detail	frame_hash	state_hash	cycles	serial
+blargg/cpu_instrs/cpu_instrs.gb	blargg	PASS	ref_diff_px=0	b041ee2390acbe1e	7595f04610f4f631	225020236	cpu_instrs\n\n01:ok  02:ok  03:ok  04:ok  05:ok  06:ok  07:ok  08:ok  09:ok  10:ok  11:ok  \n\nPassed all tests\n
+blargg/cpu_instrs/individual/01-special.gb	blargg	PASS		206bf8ebba54b21e	febc335fa786067c	10485460	01-special\n\n\nPassed\n
+blargg/cpu_instrs/individual/02-interrupts.gb	blargg	PASS		66812a5916480810	5492975818397e73	2479920	02-interrupts\n\n\nPassed\n
+blargg/cpu_instrs/individual/03-op sp,hl.gb	blargg	PASS		2310499f2f663891	c9d50cc30684d58e	10555448	03-op sp,hl\n\n\nPassed\n
+blargg/cpu_instrs/individual/04-op r,imm.gb	blargg	PASS		7942934ee610fd04	7a7bd4195c817dc4	12170564	04-op r,imm\n\n\nPassed\n
+blargg/cpu_instrs/individual/05-op rp.gb	blargg	PASS		44f5620d9f905f8f	edb78c27a3565a72	16454912	05-op rp\n\n\nPassed\n
+blargg/cpu_instrs/individual/06-ld r,r.gb	blargg	PASS		89005478c53160e1	7c758935cdb81edf	3112144	06-ld r,r\n\n\nPassed\n
+blargg/cpu_instrs/individual/07-jr,jp,call,ret,rst.gb	blargg	PASS		798c20de52fa8b54	fd6b6377ccc159e0	3673684	07-jr,jp,call,ret,rst\n\n\nPassed\n
+blargg/cpu_instrs/individual/08-misc instrs.gb	blargg	PASS		6115338afbe4a29b	ffd208ab4c3ceec7	2971884	08-misc instrs\n\n\nPassed\n
+blargg/cpu_instrs/individual/09-op r,r.gb	blargg	PASS		9fb26d5b612b408f	fd7ad3479c5df373	38996476	09-op r,r\n\n\nPassed\n
+blargg/cpu_instrs/individual/10-bit ops.gb	blargg	PASS		f7a195d400ce7f9e	9db7738e99338b21	58870236	10-bit ops\n\n\nPassed\n
+blargg/cpu_instrs/individual/11-op a,(hl).gb	blargg	PASS		8fceb38c782cb76b	997833be4c9e2905	74459652	11-op a,(hl)\n\n\nPassed\n
+blargg/dmg_sound/dmg_sound.gb	blargg	PANIC	cartridge.rs: index out of bounds: the len is 4 but the index is 4	-	-	26511224	
+blargg/dmg_sound/rom_singles/01-registers.gb	blargg	FAIL	A000=02	60b1fcaf34d501e0	23336e4b7c6daefb	2738740	[mem] 01-registers\n\n\nNR10-NR51 and wave RAM write/read\n\nFailed #2\n
+blargg/dmg_sound/rom_singles/02-len ctr.gb	blargg	FAIL	A000=02	40ed0be7d5746832	98a54c152b10bcb5	2949412	[mem] 02-len ctr\n\n0 \nLength becoming 0 should clear status\n\nFailed #2\n
+blargg/dmg_sound/rom_singles/03-trigger.gb	blargg	FAIL	A000=02	5229811a097cc383	bce857b15f18ceeb	3019636	[mem] 03-trigger\n\n0 \nEnabling in second half of length period shouldn't clock length\n\nFailed #2\n
+blargg/dmg_sound/rom_singles/04-sweep.gb	blargg	FAIL	A000=03	850158aa3b6b0437	cb9bf9fb0850c62c	2808964	[mem] 04-sweep\n\n\nIf shift=0, doesn't calculate on trigger\n\nFailed #3\n
+blargg/dmg_sound/rom_singles/05-sweep details.gb	blargg	FAIL	A000=02	ee66b989340f3ddc	4c02b7c4ed9ac587	3089860	[mem] 05-sweep details\n\n\nTimer treats period 0 as 8\n\nFailed #2\n
+blargg/dmg_sound/rom_singles/06-overflow on trigger.gb	blargg	FAIL	A000=01	a5414ef9afc36eec	a3b32e0399b0fa82	4564568	[mem] 06-overflow on trigger\n\n7FFF 7FFF 7FFF 7FFF 7FFF 7FFF 7FFF \n8D7112A4 \nFailed\n
+blargg/dmg_sound/rom_singles/07-len sweep period sync.gb	blargg	FAIL	A000=02	4b3a6bdef07486bf	63c99a31807896e9	2879184	[mem] 07-len sweep period sync\n\n\nLength period is wrong\n\nFailed #2\n
+blargg/dmg_sound/rom_singles/08-len ctr during power.gb	blargg	FAIL	A000=01	41badf71051cf737	3bd0028f6db47909	3721872	[mem] 08-len ctr during power\n\n00 00 00 00 2144DF1C \nFailed\n
+blargg/dmg_sound/rom_singles/09-wave read while on.gb	blargg	FAIL	A000=01	e088432ee18e12cf	342007e5701206bf	3370760	[mem] 09-wave read while on\n\n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7A75E7B6 \nFailed\n
+blargg/dmg_sound/rom_singles/10-wave trigger while on.gb	blargg	FAIL	A000=01	906c7f5f2f558942	15ac38fad4c4797a	17204888	[mem] 10-wave trigger while on\n\n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \nAE753F12 \nFailed\n
+blargg/dmg_sound/rom_singles/11-regs after power.gb	blargg	FAIL	A000=03	cafa990065578045	4f715038ef194bda	3651648	[mem] 11-regs after power\n\n\nPowering off should clear NR13\n\nFailed #3\n
+blargg/dmg_sound/rom_singles/12-wave write while on.gb	blargg	FAIL	A000=01	906c7f5f2f558942	083d3d1daf27c261	17204888	[mem] 12-wave write while on\n\n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \n00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 \nAE753F12 \nFailed\n
+blargg/halt_bug.gb	blargg	PANIC	cartridge.rs: index out of bounds: the len is 0 but the index is 0	-	-	213940	
+blargg/instr_timing/instr_timing.gb	blargg	PASS	ref_diff_px=0	ef5e88f08b198a44	1458f9adfa86d21d	3463056	instr_timing\n\n\nPassed\n
+blargg/mem_timing-2/mem_timing.gb	blargg	FAIL	A000=01 ref_diff_px=1525	0e443fd89befa5f4	dc93d103f1c9eb9e	13272340	[mem] mem_timing\n\n01:01  02:01  03:01  \n\nRun failed tests\nindividually for\nmore details.\n\nFailed\n
+blargg/mem_timing-2/rom_singles/01-read_timing.gb	blargg	FAIL	A000=01	bf2db756b24224ec	fa490111ba9cc797	3019632	[mem] 01-read_timing\n\nF0:2-3 FA:2-4 CB 46:2-3 CB 4E:2-3 CB 56:2-3 CB 5E:2-3 CB 66:2-3 CB 6E:2-3 CB 76:2-3 CB 7E:2-3 \nFailed\n
+blargg/mem_timing-2/rom_singles/02-write_timing.gb	blargg	FAIL	A000=01	d56f1bb8151fc96e	7f316168e92277e5	2668512	[mem] 02-write_timing\n\n36:2-3 E0:2-3 EA:2-4 \nFailed\n
+blargg/mem_timing-2/rom_singles/03-modify_timing.gb	blargg	FAIL	A000=01	000d8c1562f8fd45	3988bfc863f21cdf	4424120	[mem] 03-modify_timing\n\n35:0/0-2/3\n34:0/0-2/3\nCB 06:0/0-3/4\nCB 0E:0/0-3/4\nCB 16:0/0-3/4\nCB 1E:0/0-3/4\nCB 26:0/0-3/4\nCB 2E:0/0-3/4\nCB 36:0/0-3/4\nCB 3E:0/0-3/4\nCB 86:0/0-3/4\nCB 8E:0/0-3/4\nCB 96:0/0-3/4\nCB 9E:0/0-3/4\nCB A6:0/0-3/4\nCB AE:0/0-3/4\nCB B6:0/0-3/4\nCB BE:0/0-3/4\nCB C6:0/0-3/4\nCB CE:0/0-3/4\nCB D6:0/0-3/4\nCB DE:0/0-3/4\nCB E6:0/0-3/4\nCB EE:0/0-3/4\nCB F6:0/0-3/4\nCB FE:0/0-3/4\n\nFailed\n
+blargg/mem_timing/individual/01-read_timing.gb	blargg	FAIL		bf2db756b24224ec	d2b937842983b12c	3814968	01-read_timing\n\nF0:2-3 FA:2-4 CB 46:2-3 CB 4E:2-3 CB 56:2-3 CB 5E:2-3 CB 66:2-3 CB 6E:2-3 CB 76:2-3 CB 7E:2-3 \nFailed\n
+blargg/mem_timing/individual/02-write_timing.gb	blargg	FAIL		d56f1bb8151fc96e	b169afdd65985fe6	2761076	02-write_timing\n\n36:2-3 E0:2-3 EA:2-4 \nFailed\n
+blargg/mem_timing/individual/03-modify_timing.gb	blargg	FAIL		000d8c1562f8fd45	7a3e52b4a2fbdc67	7957500	03-modify_timing\n\n35:0/0-2/3\n34:0/0-2/3\nCB 06:0/0-3/4\nCB 0E:0/0-3/4\nCB 16:0/0-3/4\nCB 1E:0/0-3/4\nCB 26:0/0-3/4\nCB 2E:0/0-3/4\nCB 36:0/0-3/4\nCB 3E:0/0-3/4\nCB 86:0/0-3/4\nCB 8E:0/0-3/4\nCB 96:0/0-3/4\nCB 9E:0/0-3/4\nCB A6:0/0-3/4\nCB AE:0/0-3/4\nCB B6:0/0-3/4\nCB BE:0/0-3/4\nCB C6:0/0-3/4\nCB CE:0/0-3/4\nCB D6:0/0-3/4\nCB DE:0/0-3/4\nCB E6:0/0-3/4\nCB EE:0/0-3/4\nCB F6:0/0-3/4\nCB FE:0/0-3/4\n\nFailed\n
+blargg/mem_timing/mem_timing.gb	blargg	FAIL	ref_diff_px=452	b0cd214b133cf79d	461e464b9d4b4a74	7676820	mem_timing\n\n01:01  02:01  03:01  \n\nFailed 3 tests.\n
+blargg/oam_bug/oam_bug.gb	blargg	FAIL	A000=01 ref_diff_px=2304	0a4bbd99d2c92d83	be8b779a27c03e6b	118678564	[mem] oam_bug\n\n01:02  02:ok  03:02  04:02  05:ok  06:01  07:01  08:02  \n\nRun failed tests\nindividually for\nmore details.\n\nFailed\n
+blargg/oam_bug/rom_singles/1-lcd_sync.gb	blargg	FAIL	A000=02	3f1025583ec39961	ffd1518a81954078	2949412	[mem] 1-lcd_sync\n\n\nTurning LCD on starts too late in scanline\n\nFailed #2\n
+blargg/oam_bug/rom_singles/2-causes.gb	blargg	PASS	A000=00	329c70321015ddc6	69dcbb613d370d69	7794868	[mem] 2-causes\n\n\nPassed\n
+blargg/oam_bug/rom_singles/3-non_causes.gb	blargg	FAIL	A000=02	e9b5ad84a95d0eab	59fd834f69c656f0	3511200	[mem] 3-non_causes\n\n\nWhen LCD is off\n\nFailed #2\n
+blargg/oam_bug/rom_singles/4-scanline_timing.gb	blargg	FAIL	A000=02	f6bdc45615b97d2a	1bfe6b1569d0c562	3440976	[mem] 4-scanline_timing\n\n\nINC DE just before first corruption\n\nFailed #2\n
+blargg/oam_bug/rom_singles/5-timing_bug.gb	blargg	PASS	A000=00	b8483e676c9d0469	b544680a65b49ab0	4705016	[mem] 5-timing_bug\n\n\nPassed\n
+blargg/oam_bug/rom_singles/6-timing_no_bug.gb	blargg	FAIL	A000=01	9602bc4844136d2d	e199661eae6eaffc	6741508	[mem] 6-timing_no_bug\n\n00 -- -- -- F4 -- -- -- 04 -- -- -- 04 -- -- -- 04 \n10 -- -- -- 04 -- -- -- 14 -- -- -- 14 -- -- -- 14 \n20 -- -- -- 14 -- -- -- 24 -- -- -- 24 -- -- -- 24 \n30 -- -- -- 24 -- -- -- 34 -- -- -- 34 -- -- -- 34 \n40 -- -- -- 34 -- -- -- 44 -- -- -- 44 -- -- -- 44 \n50 -- -- -- 44 -- -- -- 54 -- -- -- 54 -- -- -- 54 \n60 -- -- -- 54 -- -- -- 64 -- -- -- 64 -- -- -- 64 \n70 -- -- -- 64 -- -- -- 74 -- -- -- 74 -- -- -- 74 \n80 -- -- -- 74 -- -- -- 84 -- -- -- 84 -- -- -- 84 \n90 -- -- -- 84 -- -- -- 94 -- -- -- 94 -- -- -- 94 \n431A3879 \nFailed\n
+blargg/oam_bug/rom_singles/7-timing_effect.gb	blargg	PANIC	mmu.rs: Program accessed invalid memory: FEA0	-	-	53715792	
+blargg/oam_bug/rom_singles/8-instr_effect.gb	blargg	FAIL	A000=02	2249b3bb3f22ca43	e1ea45317398ecbe	10182488	[mem] 8-instr_effect\n\n00 -- -- -- F4 -- -- -- 04 -- -- -- 04 -- -- -- 04 \n10 -- -- -- 04 -- -- -- 14 -- -- -- 14 -- -- -- 14 \n20 -- -- -- 14 -- -- -- 24 -- -- -- 24 -- -- -- 24 \n30 -- -- -- 24 -- -- -- 34 -- -- -- 34 -- -- -- 34 \n40 -- -- -- 34 -- -- -- 44 -- -- -- 44 -- -- -- 44 \n50 -- -- -- 44 -- -- -- 54 -- -- -- 54 -- -- -- 54 \n60 -- -- -- 54 -- -- -- 64 -- -- -- 64 -- -- -- 64 \n70 -- -- -- 64 -- -- -- 74 -- -- -- 74 -- -- -- 74 \n80 -- -- -- 74 -- -- -- 84 -- -- -- 84 -- -- -- 84 \n90 -- -- -- 84 -- -- -- 94 -- -- -- 94 -- -- -- 94 \n\n00 -- -- -- F4 -- -- -- 04 -- -- -- 04 -- -- -- 04 \n10 -- -- -- 04 -- -- -- 14 -- -- -- 14 -- -- -- 14 \n20 -- -- -- 14 -- -- -- 24 -- -- -- 24 -- -- -- 24 \n30 -- -- -- 24 -- -- -- 34 -- -- -- 34 -- -- -- 34 \n40 -- -- -- 34 -- -- -- 44 -- -- -- 44 -- -- -- 44 \n50 -- -- -- 44 -- -- -- 54 -- -- -- 54 -- -- -- 54 \n60 -- -- -- 54 -- -- -- 64 -- -- -- 64 -- -- -- 64 \n70 -- -- -- 64 -- -- -- 74 -- -- -- 74 -- -- -- 74 \n80 -- -- -- 74 -- -- -- 84 -- -- -- 84 -- -- -- 84 \n90 -- -- -- 84 -- -- -- 94 -- -- -- 94 -- -- -- 94 \n\nFCA1B7CB \nINC/DEC rp pattern is wrong\n\nFailed #2\n
+dmg-acid2/dmg-acid2.gb	screen	FAIL	ref_diff_px=1074	dac9213a67c905ba	0fa9fa40dea66bf5	1439368	
+gbmicrotest/000-oam_lock.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	7c573af910999420	209724	
+gbmicrotest/000-write_to_x8000.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	3139262cdc6b9fbd	90ad698e0b8c57fc	209720	
+gbmicrotest/001-vram_unlocked.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	3139262cdc6b9fbd	919d2e903470c43d	209716	
+gbmicrotest/002-vram_locked.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	3306dca706118e17	bf0c3be4b917e874	209716	
+gbmicrotest/004-tima_boot_phase.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	60617fe9da351d93	20d1e6cdb8784d6f	209724	
+gbmicrotest/004-tima_cycle_timer.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	3139262cdc6b9fbd	84d14c0450d3b316	209724	
+gbmicrotest/007-lcd_on_stat.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	3c12264c72eaf4bc	209720	
+gbmicrotest/400-dma.gb	micro	UNKNOWN	FF80=E0 FF81=46 FF82=00	baee0290fdac9d09	c514e56f4c245817	209716	
+gbmicrotest/500-scx-timing.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	56d056c42c6e6274	3606482db8fec37f	209720	
+gbmicrotest/800-ppu-latch-scx.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	5884c203e8343a19	ff920f4a33e70845	209716	
+gbmicrotest/801-ppu-latch-scy.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	5884c203e8343a19	ff920f4a33e70845	209716	
+gbmicrotest/802-ppu-latch-tileselect.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	eca47f6549902b25	760b1b54d9480db6	209716	
+gbmicrotest/803-ppu-latch-bgdisplay.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	5884c203e8343a19	baf370a6da53db86	209716	
+gbmicrotest/audio_testbench.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	fe5ca459db408085	209720	
+gbmicrotest/cpu_bus_1.gb	micro	UNKNOWN	FF80=55 FF81=00 FF82=00	30f371eb3dc8eb6d	db1d27e234ae8970	209720	
+gbmicrotest/div_inc_timing_a.gb	micro	FAIL	FF80=01 FF81=00 FF82=FF	8caebb8f8552fc09	f62f6176ef9a2b3d	209716	
+gbmicrotest/div_inc_timing_b.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	f6c8bbb70c60845e	209724	
+gbmicrotest/dma_0x1000.gb	micro	FAIL	FF80=97 FF81=99 FF82=FF	8caebb8f8552fc09	561d2d6bcb0fa0bb	209720	
+gbmicrotest/dma_0x9000.gb	micro	FAIL	FF80=97 FF81=99 FF82=FF	8caebb8f8552fc09	25c14d7d10bf03e0	209716	
+gbmicrotest/dma_0xA000.gb	micro	FAIL	FF80=97 FF81=99 FF82=FF	8caebb8f8552fc09	c2fd356c1e4e3363	209716	
+gbmicrotest/dma_0xC000.gb	micro	FAIL	FF80=97 FF81=99 FF82=FF	8caebb8f8552fc09	9238ca703c84a1a4	209716	
+gbmicrotest/dma_0xE000.gb	micro	FAIL	FF80=97 FF81=99 FF82=FF	8caebb8f8552fc09	9238ca703c84a1a4	209716	
+gbmicrotest/dma_basic.gb	micro	UNKNOWN	FF80=E0 FF81=46 FF82=18	0c85e96eda3d29bf	1793b38254ad55c0	209720	
+gbmicrotest/dma_timing_a.gb	micro	PANIC	cpu.rs: Instruction FC is not supported on the game boy	-	-	244	
+gbmicrotest/flood_vram.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	e1a69758ade8f525	536fcd213733861c	209716	
+gbmicrotest/halt_bug.gb	micro	PASS	FF80=14 FF81=14 FF82=01	000f0b6979c01c65	c9e1fe88eca0f2e5	209720	
+gbmicrotest/halt_op_dupe.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	f59c8f33fbd2825d	209720	
+gbmicrotest/halt_op_dupe_delay.gb	micro	FAIL	FF80=01 FF81=55 FF82=FF	8caebb8f8552fc09	5e92025a800ae8e4	209716	
+gbmicrotest/hblank_int_di_timing_a.gb	micro	FAIL	FF80=02 FF81=FF FF82=FF	8caebb8f8552fc09	a3a2eaabb87dbc4b	209724	
+gbmicrotest/hblank_int_di_timing_b.gb	micro	PASS	FF80=02 FF81=01 FF82=01	000f0b6979c01c65	82646cbd0b241cf8	209720	
+gbmicrotest/hblank_int_if_a.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	04bf3a308917c40c	209716	
+gbmicrotest/hblank_int_if_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	d222bbbaf2fb215b	209716	
+gbmicrotest/hblank_int_l0.gb	micro	FAIL	FF80=6E FF81=3D FF82=FF	8caebb8f8552fc09	0f4b95bf58e650d1	209716	
+gbmicrotest/hblank_int_l1.gb	micro	FAIL	FF80=63 FF81=32 FF82=FF	8caebb8f8552fc09	7199994551507d84	209720	
+gbmicrotest/hblank_int_l2.gb	micro	FAIL	FF80=63 FF81=32 FF82=FF	8caebb8f8552fc09	bd6d8bdb22422cad	209720	
+gbmicrotest/hblank_int_scx0.gb	micro	FAIL	FF80=5E FF81=2D FF82=FF	8caebb8f8552fc09	8aec5adc74bbd8bb	209720	
+gbmicrotest/hblank_int_scx0_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx0_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx0_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx0_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx1.gb	micro	FAIL	FF80=5E FF81=2D FF82=FF	4e359fc341316bf9	8aec5adc74bbd8bb	209720	
+gbmicrotest/hblank_int_scx1_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	4e359fc341316bf9	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx1_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	4e359fc341316bf9	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx1_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	4e359fc341316bf9	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx1_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	422a4fa490c31165	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx1_nops_a.gb	micro	FAIL	FF80=D2 FF81=00 FF82=FF	4e359fc341316bf9	0eee8e8ce101b78e	209720	
+gbmicrotest/hblank_int_scx1_nops_b.gb	micro	FAIL	FF80=D2 FF81=01 FF82=FF	4e359fc341316bf9	c7ec9ba5c35f5f97	209716	
+gbmicrotest/hblank_int_scx2.gb	micro	FAIL	FF80=5E FF81=2D FF82=FF	b222637aa40ccee9	8aec5adc74bbd8bb	209720	
+gbmicrotest/hblank_int_scx2_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	b222637aa40ccee9	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx2_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	b222637aa40ccee9	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx2_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	b222637aa40ccee9	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx2_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	88c4832b66a98e65	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx2_nops_a.gb	micro	FAIL	FF80=D2 FF81=00 FF82=FF	b222637aa40ccee9	0eee8e8ce101b78e	209720	
+gbmicrotest/hblank_int_scx2_nops_b.gb	micro	FAIL	FF80=D2 FF81=01 FF82=FF	b222637aa40ccee9	c7ec9ba5c35f5f97	209716	
+gbmicrotest/hblank_int_scx3.gb	micro	PASS	FF80=FF FF81=01 FF82=01	e1b7040f9f61cb65	5e7a6dccabd46053	209720	
+gbmicrotest/hblank_int_scx3_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	765c4e42caf816d9	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx3_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	765c4e42caf816d9	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx3_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	765c4e42caf816d9	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx3_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	e1b7040f9f61cb65	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx3_nops_a.gb	micro	FAIL	FF80=D1 FF81=00 FF82=FF	765c4e42caf816d9	5ab41ad07005c6b6	209716	
+gbmicrotest/hblank_int_scx3_nops_b.gb	micro	FAIL	FF80=D2 FF81=01 FF82=FF	765c4e42caf816d9	e328c4b09c278063	209720	
+gbmicrotest/hblank_int_scx4.gb	micro	FAIL	FF80=5E FF81=2E FF82=FF	f62cfefe933a4c49	5a774648861d0764	209720	
+gbmicrotest/hblank_int_scx4_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	f62cfefe933a4c49	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx4_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	f62cfefe933a4c49	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx4_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	f62cfefe933a4c49	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx4_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	9ff580203c22d065	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx4_nops_a.gb	micro	FAIL	FF80=D1 FF81=00 FF82=FF	f62cfefe933a4c49	5ab41ad07005c6b6	209716	
+gbmicrotest/hblank_int_scx4_nops_b.gb	micro	FAIL	FF80=D2 FF81=01 FF82=FF	f62cfefe933a4c49	e328c4b09c278063	209720	
+gbmicrotest/hblank_int_scx5.gb	micro	FAIL	FF80=5E FF81=2E FF82=FF	f5859c6b231bf339	5a774648861d0764	209720	
+gbmicrotest/hblank_int_scx5_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	f5859c6b231bf339	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx5_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	f5859c6b231bf339	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx5_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	f5859c6b231bf339	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx5_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	082cf46929bb9565	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx5_nops_a.gb	micro	FAIL	FF80=D1 FF81=00 FF82=FF	f5859c6b231bf339	5ab41ad07005c6b6	209716	
+gbmicrotest/hblank_int_scx5_nops_b.gb	micro	FAIL	FF80=D2 FF81=01 FF82=FF	f5859c6b231bf339	e328c4b09c278063	209720	
+gbmicrotest/hblank_int_scx6.gb	micro	FAIL	FF80=5E FF81=2E FF82=FF	ba3ca60b59b73d29	5a774648861d0764	209720	
+gbmicrotest/hblank_int_scx6_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	ba3ca60b59b73d29	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx6_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	ba3ca60b59b73d29	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx6_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	ba3ca60b59b73d29	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx6_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	d750c79376146265	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx6_nops_a.gb	micro	FAIL	FF80=D1 FF81=00 FF82=FF	ba3ca60b59b73d29	5ab41ad07005c6b6	209716	
+gbmicrotest/hblank_int_scx6_nops_b.gb	micro	FAIL	FF80=D2 FF81=01 FF82=FF	ba3ca60b59b73d29	e328c4b09c278063	209720	
+gbmicrotest/hblank_int_scx7.gb	micro	FAIL	FF80=5E FF81=2F FF82=FF	dc08365eb27f3c19	105a2944857146ad	209720	
+gbmicrotest/hblank_int_scx7_if_a.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	dc08365eb27f3c19	ece41bb00c8eec43	209716	
+gbmicrotest/hblank_int_scx7_if_b.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	dc08365eb27f3c19	a58fa0c334f81145	209724	
+gbmicrotest/hblank_int_scx7_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	dc08365eb27f3c19	6f77d96a4961102f	209724	
+gbmicrotest/hblank_int_scx7_if_d.gb	micro	PASS	FF80=00 FF81=00 FF82=01	ca5eed21843aef65	e7c03529063b7762	209716	
+gbmicrotest/hblank_int_scx7_nops_a.gb	micro	FAIL	FF80=D1 FF81=00 FF82=FF	dc08365eb27f3c19	dec84bef5385ddd5	209716	
+gbmicrotest/hblank_int_scx7_nops_b.gb	micro	FAIL	FF80=D1 FF81=01 FF82=FF	dc08365eb27f3c19	03358654d750f6cb	209716	
+gbmicrotest/hblank_scx2_if_a.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	b222637aa40ccee9	455ad9e5560af52c	209724	
+gbmicrotest/hblank_scx3_if_a.gb	micro	PASS	FF80=00 FF81=01 FF82=01	e1b7040f9f61cb65	718cbab5385b3535	209716	
+gbmicrotest/hblank_scx3_if_b.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	765c4e42caf816d9	e86408d0d4cb5c30	209720	
+gbmicrotest/hblank_scx3_if_c.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	765c4e42caf816d9	333d5d8246ea0804	209716	
+gbmicrotest/hblank_scx3_if_d.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	765c4e42caf816d9	d5b4bc735135be11	209720	
+gbmicrotest/hblank_scx3_int_a.gb	micro	PASS	FF80=00 FF81=01 FF82=01	e1b7040f9f61cb65	e8bc41cc948f4392	209716	
+gbmicrotest/hblank_scx3_int_b.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	765c4e42caf816d9	d5b4bc735135be11	209720	
+gbmicrotest/int_hblank_halt_bug_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	35c95715e11f153c	209720	
+gbmicrotest/int_hblank_halt_bug_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	bf59fbf6f596ec16	209716	
+gbmicrotest/int_hblank_halt_scx0.gb	micro	FAIL	FF80=91 FF81=62 FF82=FF	8caebb8f8552fc09	90342a7ee0836f60	209716	
+gbmicrotest/int_hblank_halt_scx1.gb	micro	FAIL	FF80=91 FF81=62 FF82=FF	4e359fc341316bf9	90342a7ee0836f60	209716	
+gbmicrotest/int_hblank_halt_scx2.gb	micro	FAIL	FF80=91 FF81=62 FF82=FF	b222637aa40ccee9	90342a7ee0836f60	209716	
+gbmicrotest/int_hblank_halt_scx3.gb	micro	FAIL	FF80=91 FF81=63 FF82=FF	765c4e42caf816d9	d53be5b1e7ac6869	209716	
+gbmicrotest/int_hblank_halt_scx4.gb	micro	FAIL	FF80=91 FF81=63 FF82=FF	f62cfefe933a4c49	d53be5b1e7ac6869	209716	
+gbmicrotest/int_hblank_halt_scx5.gb	micro	FAIL	FF80=91 FF81=63 FF82=FF	f5859c6b231bf339	d53be5b1e7ac6869	209716	
+gbmicrotest/int_hblank_halt_scx6.gb	micro	FAIL	FF80=91 FF81=63 FF82=FF	ba3ca60b59b73d29	d53be5b1e7ac6869	209716	
+gbmicrotest/int_hblank_halt_scx7.gb	micro	FAIL	FF80=91 FF81=64 FF82=FF	dc08365eb27f3c19	2b081fcbc608ff0a	209716	
+gbmicrotest/int_hblank_incs_scx0.gb	micro	FAIL	FF80=6E FF81=3D FF82=FF	8caebb8f8552fc09	1a2053aa07a65ade	209720	
+gbmicrotest/int_hblank_incs_scx1.gb	micro	FAIL	FF80=6E FF81=3E FF82=FF	4e359fc341316bf9	ded409dbaf264a49	209720	
+gbmicrotest/int_hblank_incs_scx2.gb	micro	FAIL	FF80=6E FF81=3E FF82=FF	b222637aa40ccee9	ded409dbaf264a49	209720	
+gbmicrotest/int_hblank_incs_scx3.gb	micro	FAIL	FF80=6E FF81=3E FF82=FF	765c4e42caf816d9	ded409dbaf264a49	209720	
+gbmicrotest/int_hblank_incs_scx4.gb	micro	FAIL	FF80=6E FF81=3E FF82=FF	f62cfefe933a4c49	ded409dbaf264a49	209720	
+gbmicrotest/int_hblank_incs_scx5.gb	micro	FAIL	FF80=6E FF81=3F FF82=FF	f5859c6b231bf339	f8172b5cb9e98b74	209720	
+gbmicrotest/int_hblank_incs_scx6.gb	micro	FAIL	FF80=6E FF81=3F FF82=FF	ba3ca60b59b73d29	f8172b5cb9e98b74	209720	
+gbmicrotest/int_hblank_incs_scx7.gb	micro	FAIL	FF80=6E FF81=3F FF82=FF	dc08365eb27f3c19	f8172b5cb9e98b74	209720	
+gbmicrotest/int_hblank_nops_scx0.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	c12acb1c798e96ad	209716	
+gbmicrotest/int_hblank_nops_scx1.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	4e359fc341316bf9	b43526d87467be58	209716	
+gbmicrotest/int_hblank_nops_scx2.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	b222637aa40ccee9	b43526d87467be58	209716	
+gbmicrotest/int_hblank_nops_scx3.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	765c4e42caf816d9	b43526d87467be58	209716	
+gbmicrotest/int_hblank_nops_scx4.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	f62cfefe933a4c49	b43526d87467be58	209716	
+gbmicrotest/int_hblank_nops_scx5.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	f5859c6b231bf339	ec29c5765f495ed9	209720	
+gbmicrotest/int_hblank_nops_scx6.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	ba3ca60b59b73d29	ec29c5765f495ed9	209720	
+gbmicrotest/int_hblank_nops_scx7.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	dc08365eb27f3c19	ec29c5765f495ed9	209720	
+gbmicrotest/int_lyc_halt.gb	micro	FAIL	FF80=58 FF81=99 FF82=FF	8caebb8f8552fc09	939279cadb1d8afc	209720	
+gbmicrotest/int_lyc_incs.gb	micro	FAIL	FF80=2F FF81=70 FF82=FF	8caebb8f8552fc09	65b66c5665079b2e	209716	
+gbmicrotest/int_lyc_nops.gb	micro	FAIL	FF80=58 FF81=99 FF82=FF	8caebb8f8552fc09	2c29b4f01003cb9e	209720	
+gbmicrotest/int_oam_halt.gb	micro	FAIL	FF80=53 FF81=94 FF82=FF	8caebb8f8552fc09	5d4479b025fd00f3	209724	
+gbmicrotest/int_oam_incs.gb	micro	FAIL	FF80=2F FF81=6F FF82=FF	8caebb8f8552fc09	64c186398b2547d2	209720	
+gbmicrotest/int_oam_nops.gb	micro	FAIL	FF80=53 FF81=93 FF82=FF	8caebb8f8552fc09	71f249e8a50ea57a	209724	
+gbmicrotest/int_timer_halt.gb	micro	FAIL	FF80=0C FF81=0F FF82=FF	8caebb8f8552fc09	3e6be8c2c8524b86	209716	
+gbmicrotest/int_timer_halt_div_a.gb	micro	FAIL	FF80=03 FF81=02 FF82=FF	8caebb8f8552fc09	071459fb6849384c	209716	
+gbmicrotest/int_timer_halt_div_b.gb	micro	PASS	FF80=03 FF81=03 FF82=01	000f0b6979c01c65	1798e89b9ff672df	209720	
+gbmicrotest/int_timer_incs.gb	micro	PASS	FF80=09 FF81=09 FF82=01	000f0b6979c01c65	dc7bcd3d977b11dc	209724	
+gbmicrotest/int_timer_nops.gb	micro	FAIL	FF80=0C FF81=0E FF82=FF	8caebb8f8552fc09	dc2c78549267575c	209716	
+gbmicrotest/int_timer_nops_div_a.gb	micro	FAIL	FF80=03 FF81=02 FF82=FF	8caebb8f8552fc09	c0a5faf2e1b0fd45	209716	
+gbmicrotest/int_timer_nops_div_b.gb	micro	PASS	FF80=03 FF81=03 FF82=01	000f0b6979c01c65	894ac009c02ed105	209716	
+gbmicrotest/int_vblank1_halt.gb	micro	FAIL	FF80=01 FF81=42 FF82=FF	8caebb8f8552fc09	f33fef4963f40873	209724	
+gbmicrotest/int_vblank1_incs.gb	micro	FAIL	FF80=CD FF81=0E FF82=FF	8caebb8f8552fc09	6cf8354a0eec7d08	209720	
+gbmicrotest/int_vblank1_nops.gb	micro	FAIL	FF80=01 FF81=42 FF82=FF	8caebb8f8552fc09	74d8a1d66bc38748	209724	
+gbmicrotest/int_vblank2_halt.gb	micro	FAIL	FF80=04 FF81=45 FF82=FF	8caebb8f8552fc09	e7aa1de81142f458	209720	
+gbmicrotest/int_vblank2_incs.gb	micro	FAIL	FF80=CD FF81=0E FF82=FF	8caebb8f8552fc09	6ad9bc4ecc0e5d90	209724	
+gbmicrotest/int_vblank2_nops.gb	micro	FAIL	FF80=04 FF81=45 FF82=FF	8caebb8f8552fc09	1e70c5abeb4ab56f	209720	
+gbmicrotest/is_if_set_during_ime0.gb	micro	FAIL	FF80=03 FF81=E3 FF82=FF	8caebb8f8552fc09	0f91ec394670db35	2097156	
+gbmicrotest/lcdon_halt_to_vblank_int_a.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	fa54d6daf7039e59	209724	
+gbmicrotest/lcdon_halt_to_vblank_int_b.gb	micro	FAIL	FF80=00 FF81=01 FF82=FF	8caebb8f8552fc09	50eb33a30fa14b5c	209724	
+gbmicrotest/lcdon_nops_to_vblank_int_a.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	77b9534c6b622d6b	209716	
+gbmicrotest/lcdon_nops_to_vblank_int_b.gb	micro	FAIL	FF80=00 FF81=01 FF82=FF	8caebb8f8552fc09	d4368f3862f6d2e2	209716	
+gbmicrotest/lcdon_to_if_oam_a.gb	micro	FAIL	FF80=02 FF81=E0 FF82=FF	8caebb8f8552fc09	9a2dc19b65200d3a	209720	
+gbmicrotest/lcdon_to_if_oam_b.gb	micro	FAIL	FF80=02 FF81=E2 FF82=FF	8caebb8f8552fc09	8129a2e2451291e8	209716	
+gbmicrotest/lcdon_to_ly1_a.gb	micro	FAIL	FF80=01 FF81=00 FF82=FF	8caebb8f8552fc09	2d781c3520d6e33b	209724	
+gbmicrotest/lcdon_to_ly1_b.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	e88db35a6f0c0cc0	209716	
+gbmicrotest/lcdon_to_ly2_a.gb	micro	FAIL	FF80=02 FF81=01 FF82=FF	8caebb8f8552fc09	7dd9db727d0a9cf3	209724	
+gbmicrotest/lcdon_to_ly2_b.gb	micro	PASS	FF80=02 FF81=02 FF82=01	000f0b6979c01c65	6f0dab902a545828	209716	
+gbmicrotest/lcdon_to_ly3_a.gb	micro	FAIL	FF80=03 FF81=02 FF82=FF	8caebb8f8552fc09	a11e6a18d4ab05a2	209724	
+gbmicrotest/lcdon_to_ly3_b.gb	micro	PASS	FF80=03 FF81=03 FF82=01	000f0b6979c01c65	ec4ffda579bc23b5	209716	
+gbmicrotest/lcdon_to_lyc1_int.gb	micro	FAIL	FF80=2F FF81=70 FF82=FF	8caebb8f8552fc09	f9d03352cac68fd1	209720	
+gbmicrotest/lcdon_to_lyc2_int.gb	micro	FAIL	FF80=A1 FF81=E2 FF82=FF	8caebb8f8552fc09	8d7e6cb6d8114039	209720	
+gbmicrotest/lcdon_to_lyc3_int.gb	micro	FAIL	FF80=13 FF81=54 FF82=FF	8caebb8f8552fc09	17ef3dbc3cb07a58	209720	
+gbmicrotest/lcdon_to_oam_int_l0.gb	micro	FAIL	FF80=2F FF81=6F FF82=FF	8caebb8f8552fc09	de5c0f7651bf17f1	209720	
+gbmicrotest/lcdon_to_oam_int_l1.gb	micro	FAIL	FF80=24 FF81=64 FF82=FF	8caebb8f8552fc09	b7555404c2e4a351	209724	
+gbmicrotest/lcdon_to_oam_int_l2.gb	micro	FAIL	FF80=24 FF81=64 FF82=FF	8caebb8f8552fc09	2c77881a9bd2bd95	209724	
+gbmicrotest/lcdon_to_oam_unlock_a.gb	micro	PASS	FF80=27 FF81=27 FF82=01	000f0b6979c01c65	1aee2c664556a8ac	209716	
+gbmicrotest/lcdon_to_oam_unlock_b.gb	micro	FAIL	FF80=27 FF81=FF FF82=FF	8caebb8f8552fc09	2b43fc0b2db4f77c	209716	
+gbmicrotest/lcdon_to_oam_unlock_c.gb	micro	FAIL	FF80=27 FF81=FF FF82=FF	8caebb8f8552fc09	874f3a79cdd47c31	209716	
+gbmicrotest/lcdon_to_oam_unlock_d.gb	micro	PASS	FF80=27 FF81=27 FF82=01	000f0b6979c01c65	c742f2fa64c5e4f3	209720	
+gbmicrotest/lcdon_to_stat0_a.gb	micro	FAIL	FF80=82 FF81=87 FF82=FF	8caebb8f8552fc09	ab6b7fe10336a5d6	209720	
+gbmicrotest/lcdon_to_stat0_b.gb	micro	FAIL	FF80=82 FF81=84 FF82=FF	8caebb8f8552fc09	61f6b301bc7d0270	209724	
+gbmicrotest/lcdon_to_stat0_c.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	8caebb8f8552fc09	acdf03a2b0d2b387	209720	
+gbmicrotest/lcdon_to_stat0_d.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	8caebb8f8552fc09	de151229b8321a81	209724	
+gbmicrotest/lcdon_to_stat1_a.gb	micro	FAIL	FF80=81 FF81=80 FF82=FF	8caebb8f8552fc09	98561ad3a49110de	209716	
+gbmicrotest/lcdon_to_stat1_b.gb	micro	PASS	FF80=81 FF81=81 FF82=01	000f0b6979c01c65	e0f749981487e72c	209716	
+gbmicrotest/lcdon_to_stat1_c.gb	micro	FAIL	FF80=87 FF81=85 FF82=FF	8caebb8f8552fc09	52b7b66f9a304ae6	209716	
+gbmicrotest/lcdon_to_stat1_d.gb	micro	FAIL	FF80=87 FF81=84 FF82=FF	8caebb8f8552fc09	b9aba0f14b665cce	209716	
+gbmicrotest/lcdon_to_stat1_e.gb	micro	FAIL	FF80=84 FF81=86 FF82=FF	8caebb8f8552fc09	3526894a34a5ade6	209720	
+gbmicrotest/lcdon_to_stat2_a.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	8caebb8f8552fc09	82e10c598ca66968	209716	
+gbmicrotest/lcdon_to_stat2_b.gb	micro	FAIL	FF80=80 FF81=82 FF82=FF	8caebb8f8552fc09	657f16502fd0911c	209720	
+gbmicrotest/lcdon_to_stat2_c.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	8caebb8f8552fc09	ee402611a54d3442	209716	
+gbmicrotest/lcdon_to_stat2_d.gb	micro	FAIL	FF80=80 FF81=82 FF82=FF	8caebb8f8552fc09	f19f40f86d0b2ebe	209720	
+gbmicrotest/lcdon_to_stat3_a.gb	micro	PASS	FF80=84 FF81=84 FF82=01	000f0b6979c01c65	e68dbfafe45e49c8	209720	
+gbmicrotest/lcdon_to_stat3_b.gb	micro	FAIL	FF80=84 FF81=87 FF82=FF	8caebb8f8552fc09	0dd1635987de82c7	209720	
+gbmicrotest/lcdon_to_stat3_c.gb	micro	FAIL	FF80=80 FF81=82 FF82=FF	8caebb8f8552fc09	856f14b27491ff4a	209716	
+gbmicrotest/lcdon_to_stat3_d.gb	micro	FAIL	FF80=80 FF81=83 FF82=FF	8caebb8f8552fc09	211ca10bb6f8ccc8	209720	
+gbmicrotest/lcdon_write_timing.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	295a2f1b032fbdb6	5b2efb802736ed4e	209724	
+gbmicrotest/line_144_oam_int_a.gb	micro	FAIL	FF80=01 FF81=E0 FF82=FF	8caebb8f8552fc09	60e2727752e77392	209716	
+gbmicrotest/line_144_oam_int_b.gb	micro	FAIL	FF80=01 FF81=FF FF82=FF	8caebb8f8552fc09	1e5f56bf7b267e1c	209716	
+gbmicrotest/line_144_oam_int_c.gb	micro	FAIL	FF80=01 FF81=FF FF82=FF	8caebb8f8552fc09	3a6f2a99666e67e9	209720	
+gbmicrotest/line_144_oam_int_d.gb	micro	FAIL	FF80=01 FF81=FF FF82=FF	8caebb8f8552fc09	3c16114ffadb45c6	209724	
+gbmicrotest/line_153_ly_a.gb	micro	FAIL	FF80=99 FF81=98 FF82=FF	8caebb8f8552fc09	3fba41fa70992248	209720	
+gbmicrotest/line_153_ly_b.gb	micro	PASS	FF80=99 FF81=99 FF82=01	000f0b6979c01c65	d53fcf064baf89b0	209720	
+gbmicrotest/line_153_ly_c.gb	micro	FAIL	FF80=99 FF81=00 FF82=FF	8caebb8f8552fc09	04ebcc2c6551bbf1	209720	
+gbmicrotest/line_153_ly_d.gb	micro	FAIL	FF80=99 FF81=00 FF82=FF	8caebb8f8552fc09	a1c1a7ac6aefaa12	209724	
+gbmicrotest/line_153_ly_e.gb	micro	FAIL	FF80=01 FF81=00 FF82=FF	8caebb8f8552fc09	141be92e7cf1408d	209720	
+gbmicrotest/line_153_ly_f.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	bcdd080ae61d54b5	209720	
+gbmicrotest/line_153_lyc0_int_inc_sled.gb	micro	FAIL	FF80=62 FF81=FF FF82=FF	8caebb8f8552fc09	3365a3256a7ba4ac	209716	
+gbmicrotest/line_153_lyc0_stat_timing_a.gb	micro	PASS	FF80=C1 FF81=C1 FF82=01	000f0b6979c01c65	10b62e2a57819238	209724	
+gbmicrotest/line_153_lyc0_stat_timing_b.gb	micro	PASS	FF80=C1 FF81=C1 FF82=01	000f0b6979c01c65	be50bac4ee91a1a4	209716	
+gbmicrotest/line_153_lyc0_stat_timing_c.gb	micro	PASS	FF80=C1 FF81=C1 FF82=01	000f0b6979c01c65	17ba84b74f422526	209720	
+gbmicrotest/line_153_lyc0_stat_timing_d.gb	micro	FAIL	FF80=C1 FF81=C5 FF82=FF	8caebb8f8552fc09	cd4e30955b308415	209720	
+gbmicrotest/line_153_lyc0_stat_timing_e.gb	micro	FAIL	FF80=C7 FF81=C5 FF82=FF	8caebb8f8552fc09	a62a8bdeacaaae1a	209716	
+gbmicrotest/line_153_lyc0_stat_timing_f.gb	micro	FAIL	FF80=C7 FF81=C4 FF82=FF	8caebb8f8552fc09	3e955c318ac8d1cb	209716	
+gbmicrotest/line_153_lyc0_stat_timing_g.gb	micro	FAIL	FF80=C4 FF81=C6 FF82=FF	8caebb8f8552fc09	db510c96aeecd0bd	209720	
+gbmicrotest/line_153_lyc0_stat_timing_h.gb	micro	FAIL	FF80=C4 FF81=C6 FF82=FF	8caebb8f8552fc09	e88ae4b240096439	209716	
+gbmicrotest/line_153_lyc0_stat_timing_i.gb	micro	FAIL	FF80=C4 FF81=C7 FF82=FF	8caebb8f8552fc09	590b3a458a0ab2bd	209720	
+gbmicrotest/line_153_lyc0_stat_timing_j.gb	micro	FAIL	FF80=C2 FF81=C7 FF82=FF	8caebb8f8552fc09	b074d2f6ca4ec95a	209720	
+gbmicrotest/line_153_lyc0_stat_timing_k.gb	micro	FAIL	FF80=C2 FF81=C4 FF82=FF	8caebb8f8552fc09	8716e7e5e9d315ce	209724	
+gbmicrotest/line_153_lyc0_stat_timing_l.gb	micro	FAIL	FF80=C3 FF81=C4 FF82=FF	8caebb8f8552fc09	e4e6b0395bf7d06e	209716	
+gbmicrotest/line_153_lyc0_stat_timing_m.gb	micro	FAIL	FF80=C3 FF81=C0 FF82=FF	8caebb8f8552fc09	fafa41e99d9e4145	209716	
+gbmicrotest/line_153_lyc0_stat_timing_n.gb	micro	FAIL	FF80=C0 FF81=C2 FF82=FF	8caebb8f8552fc09	28b06f8288554d4d	209720	
+gbmicrotest/line_153_lyc153_stat_timing_a.gb	micro	FAIL	FF80=C5 FF81=C1 FF82=FF	8caebb8f8552fc09	8c8d4e987cb8b0fe	209716	
+gbmicrotest/line_153_lyc153_stat_timing_b.gb	micro	PASS	FF80=C5 FF81=C5 FF82=01	000f0b6979c01c65	a47ed0b1ac45549b	209716	
+gbmicrotest/line_153_lyc153_stat_timing_c.gb	micro	FAIL	FF80=C5 FF81=C1 FF82=FF	8caebb8f8552fc09	0b6632a1cc3f916f	209716	
+gbmicrotest/line_153_lyc153_stat_timing_d.gb	micro	FAIL	FF80=C3 FF81=C1 FF82=FF	8caebb8f8552fc09	ecdcffcdc804afa3	209716	
+gbmicrotest/line_153_lyc153_stat_timing_e.gb	micro	FAIL	FF80=C3 FF81=C0 FF82=FF	8caebb8f8552fc09	8c52de34376adc93	209716	
+gbmicrotest/line_153_lyc153_stat_timing_f.gb	micro	FAIL	FF80=C0 FF81=C2 FF82=FF	8caebb8f8552fc09	9040b86d9cf7f505	209720	
+gbmicrotest/line_153_lyc_a.gb	micro	FAIL	FF80=85 FF81=81 FF82=FF	8caebb8f8552fc09	e5d5630acc05e0b1	209716	
+gbmicrotest/line_153_lyc_b.gb	micro	PASS	FF80=85 FF81=85 FF82=01	000f0b6979c01c65	31b83b9d1be8c60e	209716	
+gbmicrotest/line_153_lyc_c.gb	micro	FAIL	FF80=85 FF81=81 FF82=FF	8caebb8f8552fc09	f5d0320b31373fa2	209716	
+gbmicrotest/line_153_lyc_int_a.gb	micro	PASS	FF80=99 FF81=01 FF82=01	000f0b6979c01c65	ccf05063313aa376	209720	
+gbmicrotest/line_153_lyc_int_b.gb	micro	PASS	FF80=FF FF81=01 FF82=01	000f0b6979c01c65	99a62319a8d2a1b5	209720	
+gbmicrotest/line_65_ly.gb	micro	PASS	FF80=40 FF81=40 FF82=01	000f0b6979c01c65	a33b88b17bfdda5f	209716	
+gbmicrotest/ly_while_lcd_off.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	dfe6c429389d68a3	209716	
+gbmicrotest/lyc1_int_halt_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	1c65fdd676aeabea	209716	
+gbmicrotest/lyc1_int_halt_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	c607a7bc7eb531c1	209716	
+gbmicrotest/lyc1_int_if_edge_a.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	b02cc8a5568a51e9	209716	
+gbmicrotest/lyc1_int_if_edge_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	124e527a8350d1b0	209720	
+gbmicrotest/lyc1_int_if_edge_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	b5d421b39ea6a685	209720	
+gbmicrotest/lyc1_int_if_edge_d.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	ea4560c3437ee730	209724	
+gbmicrotest/lyc1_int_nops_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	2368bfe11811bcb6	209716	
+gbmicrotest/lyc1_int_nops_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	06c8b87bb6b8fce5	209716	
+gbmicrotest/lyc1_write_timing_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	6aa84d976cce64f9	209716	
+gbmicrotest/lyc1_write_timing_b.gb	micro	FAIL	FF80=01 FF81=FF FF82=FF	8caebb8f8552fc09	4af8ef8427dd91ae	209720	
+gbmicrotest/lyc1_write_timing_c.gb	micro	FAIL	FF80=01 FF81=FF FF82=FF	8caebb8f8552fc09	04c080a2f5aa7c9f	209716	
+gbmicrotest/lyc1_write_timing_d.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	90eea009d4421458	209720	
+gbmicrotest/lyc2_int_halt_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	d2fe42448e08478f	209716	
+gbmicrotest/lyc2_int_halt_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	dd13fe3af5b752a4	209716	
+gbmicrotest/lyc_int_halt_a.gb	micro	PASS	FF80=04 FF81=04 FF82=01	000f0b6979c01c65	6fb1805a87063174	209720	
+gbmicrotest/lyc_int_halt_b.gb	micro	FAIL	FF80=04 FF81=05 FF82=FF	8caebb8f8552fc09	abe28115be67e775	209720	
+gbmicrotest/mbc1_ram_banks.gb	micro	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	52	
+gbmicrotest/mbc1_rom_banks.gb	micro	PANIC	cartridge.rs: assertion `left == right` failed: ROM should be num banks * 16 KiB\n  left: 2097152\n right: 32768	-	-	0	
+gbmicrotest/minimal.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	56d056c42c6e6274	3606482db8fec37f	209720	
+gbmicrotest/mode2_stat_int_to_oam_unlock.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	f1e499756d9a7aee	209716	
+gbmicrotest/oam_int_halt_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	97283b120ba98835	209716	
+gbmicrotest/oam_int_halt_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	ff14feb06184f50e	209716	
+gbmicrotest/oam_int_if_edge_a.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	1132adeee10e802d	209716	
+gbmicrotest/oam_int_if_edge_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	731182481889d32a	209716	
+gbmicrotest/oam_int_if_edge_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	2663c601532377d7	209716	
+gbmicrotest/oam_int_if_edge_d.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	8ba341fce4df304a	209720	
+gbmicrotest/oam_int_if_level_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	2eb4b91022ba22fe	209716	
+gbmicrotest/oam_int_if_level_d.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	763d9c0565dd721d	209716	
+gbmicrotest/oam_int_inc_sled.gb	micro	FAIL	FF80=24 FF81=64 FF82=FF	8caebb8f8552fc09	e3c50f83227d8dc3	209716	
+gbmicrotest/oam_int_nops_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	e3cd15d7c5d1303c	209720	
+gbmicrotest/oam_int_nops_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	e286196ba9e94edf	209720	
+gbmicrotest/oam_read_l0_a.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	078fd5e46dfbe7f4	209720	
+gbmicrotest/oam_read_l0_b.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	6cce7f4335c1a91b	209720	
+gbmicrotest/oam_read_l0_c.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	98f661a214e70170	209720	
+gbmicrotest/oam_read_l0_d.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	87464ab616c32eab	209716	
+gbmicrotest/oam_read_l1_a.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	9732c704f3f81cd5	209716	
+gbmicrotest/oam_read_l1_b.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	cf6357c83ec22b65	209716	
+gbmicrotest/oam_read_l1_c.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	5552675edd024082	209720	
+gbmicrotest/oam_read_l1_d.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	3950b417f789aab1	209716	
+gbmicrotest/oam_read_l1_e.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	27456510970b3f42	209716	
+gbmicrotest/oam_read_l1_f.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	57cb0cb94f798485	209716	
+gbmicrotest/oam_sprite_trashing.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	f5e6584063c5f7a5	5375c66fc9c665b0	209716	
+gbmicrotest/oam_write_l0_a.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	e6c109f2fbf02013	209716	
+gbmicrotest/oam_write_l0_b.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	f719c62a26e50442	209716	
+gbmicrotest/oam_write_l0_c.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	439fe01196b9526d	209716	
+gbmicrotest/oam_write_l0_d.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	388f1b3600d3a5cb	209716	
+gbmicrotest/oam_write_l0_e.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	b860ccbc02f2a041	209724	
+gbmicrotest/oam_write_l1_a.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	c5ea65bb8cc03294	209724	
+gbmicrotest/oam_write_l1_b.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	d485e8b32662dfd9	209724	
+gbmicrotest/oam_write_l1_c.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	40e8e84ad59c8003	209716	
+gbmicrotest/oam_write_l1_d.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	120eae059cc29a8d	209716	
+gbmicrotest/oam_write_l1_e.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	e61cc3e1f284c735	209716	
+gbmicrotest/oam_write_l1_f.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	1275dc3f4b0af3c9	209716	
+gbmicrotest/poweron.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	d3010ecebe092be9	b910fbb0a7846275	209720	
+gbmicrotest/poweron_bgp_000.gb	micro	PASS	FF80=FC FF81=FC FF82=01	000f0b6979c01c65	a3daee9dd903b639	209720	
+gbmicrotest/poweron_div_000.gb	micro	FAIL	FF80=CF FF81=AB FF82=FF	8caebb8f8552fc09	e9f302e95f58c5ca	209716	
+gbmicrotest/poweron_div_004.gb	micro	FAIL	FF80=CF FF81=AB FF82=FF	8caebb8f8552fc09	44f4674d6d37ef69	209724	
+gbmicrotest/poweron_div_005.gb	micro	FAIL	FF80=CF FF81=AC FF82=FF	8caebb8f8552fc09	a935e0a1d9808387	209716	
+gbmicrotest/poweron_dma_000.gb	micro	PANIC	mmu.rs: Attempted to read from DMA transfer register	-	-	20	
+gbmicrotest/poweron_if_000.gb	micro	FAIL	FF80=01 FF81=E1 FF82=FF	8caebb8f8552fc09	52f7e19ecf5680ce	209716	
+gbmicrotest/poweron_joy_000.gb	micro	FAIL	FF80=FF FF81=CF FF82=FF	8caebb8f8552fc09	511960b79d87464e	209716	
+gbmicrotest/poweron_lcdc_000.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	d007719a19f0a313	209720	
+gbmicrotest/poweron_ly_000.gb	micro	FAIL	FF80=99 FF81=00 FF82=FF	8caebb8f8552fc09	c6c198e8c3e40f23	209716	
+gbmicrotest/poweron_ly_119.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	fa0e22a1fe11640c	209716	
+gbmicrotest/poweron_ly_120.gb	micro	FAIL	FF80=00 FF81=01 FF82=FF	8caebb8f8552fc09	aeeeb0c361fa5515	209716	
+gbmicrotest/poweron_ly_233.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	288169f8d63c4f40	209716	
+gbmicrotest/poweron_ly_234.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	c87474863304caeb	209716	
+gbmicrotest/poweron_lyc_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_oam_000.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	d8490adc65748ae3	209716	
+gbmicrotest/poweron_oam_005.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	8cd7b8967701f5fd	209716	
+gbmicrotest/poweron_oam_006.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	d80b845f9c9ebcb0	209716	
+gbmicrotest/poweron_oam_069.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	4f5c07845febb8ac	209720	
+gbmicrotest/poweron_oam_070.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	c897817a16c148cd	209724	
+gbmicrotest/poweron_oam_119.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	faf6607162434020	209716	
+gbmicrotest/poweron_oam_120.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	0f259fabb162c777	209716	
+gbmicrotest/poweron_oam_121.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	f0b0b09f0c086666	209720	
+gbmicrotest/poweron_oam_183.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	ab72f3f21b639e34	209720	
+gbmicrotest/poweron_oam_184.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	6d358f36151a18f5	209724	
+gbmicrotest/poweron_oam_233.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	845c0318f6ff6f70	209716	
+gbmicrotest/poweron_oam_234.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	532747919dea9a91	209716	
+gbmicrotest/poweron_oam_235.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	cb3fe6ce4c249afc	209720	
+gbmicrotest/poweron_obp0_000.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	8a7decd5cc5a7713	209716	
+gbmicrotest/poweron_obp1_000.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	8a7decd5cc5a7713	209716	
+gbmicrotest/poweron_sb_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_sc_000.gb	micro	FAIL	FF80=00 FF81=7E FF82=FF	8caebb8f8552fc09	289b34eb42b9c316	209716	
+gbmicrotest/poweron_scx_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_scy_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_stat_000.gb	micro	FAIL	FF80=81 FF81=85 FF82=FF	8caebb8f8552fc09	1246ba1a24dba45a	209716	
+gbmicrotest/poweron_stat_005.gb	micro	FAIL	FF80=81 FF81=85 FF82=FF	8caebb8f8552fc09	85e60ad228e9f540	209716	
+gbmicrotest/poweron_stat_006.gb	micro	FAIL	FF80=81 FF81=84 FF82=FF	8caebb8f8552fc09	f5b475cb57ad84fc	209716	
+gbmicrotest/poweron_stat_007.gb	micro	FAIL	FF80=81 FF81=86 FF82=FF	8caebb8f8552fc09	c1df9a37da5e7c77	209720	
+gbmicrotest/poweron_stat_026.gb	micro	FAIL	FF80=81 FF81=86 FF82=FF	8caebb8f8552fc09	52b4c5c2baaf5bbc	209716	
+gbmicrotest/poweron_stat_027.gb	micro	FAIL	FF80=81 FF81=87 FF82=FF	8caebb8f8552fc09	59647f0b913e21ba	209720	
+gbmicrotest/poweron_stat_069.gb	micro	FAIL	FF80=81 FF81=87 FF82=FF	8caebb8f8552fc09	14757e2d0e122523	209720	
+gbmicrotest/poweron_stat_070.gb	micro	FAIL	FF80=81 FF81=84 FF82=FF	8caebb8f8552fc09	91a4faffaf8c79d1	209724	
+gbmicrotest/poweron_stat_119.gb	micro	FAIL	FF80=87 FF81=84 FF82=FF	8caebb8f8552fc09	23d2a4c216defc56	209716	
+gbmicrotest/poweron_stat_120.gb	micro	FAIL	FF80=87 FF81=80 FF82=FF	8caebb8f8552fc09	a6bf333426a39e6d	209716	
+gbmicrotest/poweron_stat_121.gb	micro	FAIL	FF80=87 FF81=82 FF82=FF	8caebb8f8552fc09	b2cd8e682dee1a6a	209720	
+gbmicrotest/poweron_stat_140.gb	micro	FAIL	FF80=87 FF81=82 FF82=FF	8caebb8f8552fc09	c3692a37521e455b	209716	
+gbmicrotest/poweron_stat_141.gb	micro	FAIL	FF80=87 FF81=83 FF82=FF	8caebb8f8552fc09	ad6a09b9766af17d	209720	
+gbmicrotest/poweron_stat_183.gb	micro	FAIL	FF80=84 FF81=83 FF82=FF	8caebb8f8552fc09	7a5bd5935e1eb434	209720	
+gbmicrotest/poweron_stat_184.gb	micro	FAIL	FF80=84 FF81=80 FF82=FF	8caebb8f8552fc09	d709af9a12fdbb5a	209724	
+gbmicrotest/poweron_stat_234.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	8caebb8f8552fc09	abfd21b878696033	209716	
+gbmicrotest/poweron_stat_235.gb	micro	FAIL	FF80=83 FF81=82 FF82=FF	8caebb8f8552fc09	2f2ad8ce650f5580	209720	
+gbmicrotest/poweron_tac_000.gb	micro	PASS	FF80=F8 FF81=F8 FF82=01	000f0b6979c01c65	e99fb675bae6f571	209720	
+gbmicrotest/poweron_tima_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_tma_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_vram_000.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	d8490adc65748ae3	209716	
+gbmicrotest/poweron_vram_025.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	5c288d8f49144c7e	209720	
+gbmicrotest/poweron_vram_026.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	b5f8014f077a5e82	209716	
+gbmicrotest/poweron_vram_069.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	4f5c07845febb8ac	209720	
+gbmicrotest/poweron_vram_070.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	c897817a16c148cd	209724	
+gbmicrotest/poweron_vram_139.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	7e085ac6d7a4968f	209720	
+gbmicrotest/poweron_vram_140.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	ff3e8df51ee388f7	209716	
+gbmicrotest/poweron_vram_183.gb	micro	FAIL	FF80=00 FF81=FF FF82=FF	8caebb8f8552fc09	ab72f3f21b639e34	209720	
+gbmicrotest/poweron_vram_184.gb	micro	PASS	FF80=00 FF81=FF FF82=01	000f0b6979c01c65	6d358f36151a18f5	209724	
+gbmicrotest/poweron_wx_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/poweron_wy_000.gb	micro	PASS	FF80=00 FF81=00 FF82=01	000f0b6979c01c65	3e733a96d3fb9981	209720	
+gbmicrotest/ppu_scx_vs_bgp.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	cbed4bf8f86670bd	87a2c0f1087a0b68	209716	
+gbmicrotest/ppu_sprite0_scx0_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	8caebb8f8552fc09	735a5ba5cf21f7a6	209716	
+gbmicrotest/ppu_sprite0_scx0_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	8caebb8f8552fc09	4a3c96bba3c877ac	209720	
+gbmicrotest/ppu_sprite0_scx1_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	4e359fc341316bf9	735a5ba5cf21f7a6	209716	
+gbmicrotest/ppu_sprite0_scx1_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	4e359fc341316bf9	4a3c96bba3c877ac	209720	
+gbmicrotest/ppu_sprite0_scx2_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	b222637aa40ccee9	735a5ba5cf21f7a6	209716	
+gbmicrotest/ppu_sprite0_scx2_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	b222637aa40ccee9	4a3c96bba3c877ac	209720	
+gbmicrotest/ppu_sprite0_scx3_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	765c4e42caf816d9	735a5ba5cf21f7a6	209716	
+gbmicrotest/ppu_sprite0_scx3_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	765c4e42caf816d9	4a3c96bba3c877ac	209720	
+gbmicrotest/ppu_sprite0_scx4_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	f62cfefe933a4c49	8b7237d610d18117	209720	
+gbmicrotest/ppu_sprite0_scx4_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	f62cfefe933a4c49	8b9c0cfcd35f81e3	209724	
+gbmicrotest/ppu_sprite0_scx5_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	f5859c6b231bf339	8b7237d610d18117	209720	
+gbmicrotest/ppu_sprite0_scx5_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	f5859c6b231bf339	8b9c0cfcd35f81e3	209724	
+gbmicrotest/ppu_sprite0_scx6_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	ba3ca60b59b73d29	8b7237d610d18117	209720	
+gbmicrotest/ppu_sprite0_scx6_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	ba3ca60b59b73d29	8b9c0cfcd35f81e3	209724	
+gbmicrotest/ppu_sprite0_scx7_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	dc08365eb27f3c19	8b7237d610d18117	209720	
+gbmicrotest/ppu_sprite0_scx7_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	dc08365eb27f3c19	8b9c0cfcd35f81e3	209724	
+gbmicrotest/ppu_sprite_testbench.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	eca47f6549902b25	d18db11c5b40858b	209716	
+gbmicrotest/ppu_spritex_vs_scx.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	728d1bd714a4dfa5	d581da40c6c87f88	209724	
+gbmicrotest/ppu_win_vs_wx.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	d525f79f8a5bc455	6c297fcc87ee3317	209716	
+gbmicrotest/ppu_wx_early.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	98d58f2c94125aa5	9a14edb953e064cd	209716	
+gbmicrotest/sprite4_0_a.gb	micro	PASS	FF80=83 FF81=83 FF82=01	80b521fb6dc9ae65	558454e9c2a083c4	209716	
+gbmicrotest/sprite4_0_b.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	09ab408dbfd7e309	4a6e748457310417	209716	
+gbmicrotest/sprite4_1_a.gb	micro	PASS	FF80=83 FF81=83 FF82=01	000f0b6979c01c65	fcb3253bdf39eb29	209716	
+gbmicrotest/sprite4_1_b.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	2cc55fa6c604e709	4bdd8c8e2a7c92de	209716	
+gbmicrotest/sprite4_2_a.gb	micro	PASS	FF80=83 FF81=83 FF82=01	000f0b6979c01c65	7833e14d3f342ff8	209724	
+gbmicrotest/sprite4_2_b.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	9b4dcd0ac30ffb09	83e5f5db65fd35af	209724	
+gbmicrotest/sprite4_3_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	142fa6f47ff3cf09	d6e77053b97e00d5	209716	
+gbmicrotest/sprite4_3_b.gb	micro	FAIL	FF80=83 FF81=80 FF82=FF	142fa6f47ff3cf09	046e4e8ab4ef9df6	209720	
+gbmicrotest/sprite4_4_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	c16e9bdc6c18f309	345fddce53c4b3a9	209720	
+gbmicrotest/sprite4_4_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	c16e9bdc6c18f309	83a38099ee5d7636	209716	
+gbmicrotest/sprite4_5_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	fe6aaceb5007b709	f0290f71754e02fc	209716	
+gbmicrotest/sprite4_5_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	fe6aaceb5007b709	09fa870106fd4c0a	209720	
+gbmicrotest/sprite4_6_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	7ddcf4ad7c3b8b09	61915f86ed17f69c	209716	
+gbmicrotest/sprite4_6_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	7ddcf4ad7c3b8b09	a5602a05b73a836a	209720	
+gbmicrotest/sprite4_7_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	1ee349eada1c1f09	315624cafc3d675c	209716	
+gbmicrotest/sprite4_7_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	1ee349eada1c1f09	a287a408c099c86a	209720	
+gbmicrotest/sprite_0_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	a6f2b293a03389c9	fa6dff53d4f89561	209716	
+gbmicrotest/sprite_0_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	a6f2b293a03389c9	e675fec8a008f47d	209716	
+gbmicrotest/sprite_1_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	6a2159f7d078fac9	a2e3116f147e4110	209716	
+gbmicrotest/sprite_1_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	6a2159f7d078fac9	ed2ece02191d14ec	209716	
+gbmicrotest/stat_write_glitch_l0_a.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	9e03e5df41b63031	209716	
+gbmicrotest/stat_write_glitch_l0_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	b39e555eae4d6abc	209720	
+gbmicrotest/stat_write_glitch_l0_c.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	2ec8372dbabaa97f	209724	
+gbmicrotest/stat_write_glitch_l143_a.gb	micro	FAIL	FF80=01 FF81=E0 FF82=FF	8caebb8f8552fc09	5f8184f9c6f38fe5	209716	
+gbmicrotest/stat_write_glitch_l143_b.gb	micro	FAIL	FF80=01 FF81=E2 FF82=FF	8caebb8f8552fc09	a156b26c4ca9ef10	209720	
+gbmicrotest/stat_write_glitch_l143_c.gb	micro	FAIL	FF80=01 FF81=E2 FF82=FF	8caebb8f8552fc09	d3b00a780c2bb2cb	209716	
+gbmicrotest/stat_write_glitch_l143_d.gb	micro	FAIL	FF80=01 FF81=E3 FF82=FF	8caebb8f8552fc09	8379483cde137375	209720	
+gbmicrotest/stat_write_glitch_l154_a.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	80c49538c389d70b	209716	
+gbmicrotest/stat_write_glitch_l154_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	f40defa91bc5b076	209720	
+gbmicrotest/stat_write_glitch_l154_c.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	c76fd11b5b04d9d1	209724	
+gbmicrotest/stat_write_glitch_l154_d.gb	micro	FAIL	FF80=01 FF81=E0 FF82=FF	8caebb8f8552fc09	a59b14c1ed44da5f	209724	
+gbmicrotest/stat_write_glitch_l1_a.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	50dac1a51f682df4	209716	
+gbmicrotest/stat_write_glitch_l1_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	b50aff068c1a4c7d	209720	
+gbmicrotest/stat_write_glitch_l1_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	633116ba9e9da9c0	209720	
+gbmicrotest/stat_write_glitch_l1_d.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	383b27d055e490c5	209724	
+gbmicrotest/temp.gb	micro	PANIC	cpu.rs: Instruction FC is not supported on the game boy	-	-	129836	
+gbmicrotest/timer_div_phase_c.gb	micro	FAIL	FF80=01 FF81=00 FF82=FF	8caebb8f8552fc09	e64d5ee322af41b3	209724	
+gbmicrotest/timer_div_phase_d.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	0f14fb971ef68e50	209716	
+gbmicrotest/timer_tima_inc_256k_a.gb	micro	FAIL	FF80=00 FF81=01 FF82=FF	8caebb8f8552fc09	22d06b2cc34dd1d5	209720	
+gbmicrotest/timer_tima_inc_256k_b.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	9e781da56a610d7d	209720	
+gbmicrotest/timer_tima_inc_256k_c.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	a7f344498610f2ba	209720	
+gbmicrotest/timer_tima_inc_256k_d.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	d784d6d5391420bb	209724	
+gbmicrotest/timer_tima_inc_256k_e.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	5098b1011c58534a	209716	
+gbmicrotest/timer_tima_inc_256k_f.gb	micro	PASS	FF80=02 FF81=02 FF82=01	000f0b6979c01c65	9ca4123e958837fd	209720	
+gbmicrotest/timer_tima_inc_256k_g.gb	micro	FAIL	FF80=02 FF81=03 FF82=FF	8caebb8f8552fc09	71c1f88dfa72b0c4	209720	
+gbmicrotest/timer_tima_inc_256k_h.gb	micro	FAIL	FF80=02 FF81=03 FF82=FF	8caebb8f8552fc09	a6a313b68d4d19e8	209716	
+gbmicrotest/timer_tima_inc_256k_i.gb	micro	FAIL	FF80=02 FF81=03 FF82=FF	8caebb8f8552fc09	d387d30c7fbd65df	209720	
+gbmicrotest/timer_tima_inc_256k_j.gb	micro	PASS	FF80=03 FF81=03 FF82=01	000f0b6979c01c65	1566331391a8ff68	209716	
+gbmicrotest/timer_tima_inc_256k_k.gb	micro	FAIL	FF80=03 FF81=04 FF82=FF	8caebb8f8552fc09	91d5676c5eebea6f	209716	
+gbmicrotest/timer_tima_inc_64k_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	2d15cacef77f4967	209720	
+gbmicrotest/timer_tima_inc_64k_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	0f554471d53b91f0	209720	
+gbmicrotest/timer_tima_inc_64k_c.gb	micro	PASS	FF80=02 FF81=02 FF82=01	000f0b6979c01c65	3894b949db358189	209720	
+gbmicrotest/timer_tima_inc_64k_d.gb	micro	FAIL	FF80=02 FF81=03 FF82=FF	8caebb8f8552fc09	f00a743e528e0188	209720	
+gbmicrotest/timer_tima_phase_a.gb	micro	PASS	FF80=FE FF81=FE FF82=01	000f0b6979c01c65	810819ffd6dd61d5	209716	
+gbmicrotest/timer_tima_phase_b.gb	micro	PASS	FF80=FF FF81=FF FF82=01	000f0b6979c01c65	495c27cd8b03f8fe	209720	
+gbmicrotest/timer_tima_phase_c.gb	micro	PASS	FF80=FF FF81=FF FF82=01	000f0b6979c01c65	6a5bb9b22ff3a962	209716	
+gbmicrotest/timer_tima_phase_d.gb	micro	PASS	FF80=FF FF81=FF FF82=01	000f0b6979c01c65	56a3fe7bcb2e4901	209720	
+gbmicrotest/timer_tima_phase_e.gb	micro	PASS	FF80=FF FF81=FF FF82=01	000f0b6979c01c65	52d6cd17fa26b79c	209724	
+gbmicrotest/timer_tima_phase_f.gb	micro	FAIL	FF80=80 FF81=00 FF82=FF	8caebb8f8552fc09	21d90eec7d18b4fe	209724	
+gbmicrotest/timer_tima_phase_g.gb	micro	PASS	FF80=80 FF81=80 FF82=01	000f0b6979c01c65	4fa992b32d2760ec	209716	
+gbmicrotest/timer_tima_phase_h.gb	micro	PASS	FF80=80 FF81=80 FF82=01	000f0b6979c01c65	860e1b3240ce6ce5	209720	
+gbmicrotest/timer_tima_phase_i.gb	micro	PASS	FF80=80 FF81=80 FF82=01	000f0b6979c01c65	3394215d5b098149	209716	
+gbmicrotest/timer_tima_phase_j.gb	micro	PASS	FF80=81 FF81=81 FF82=01	000f0b6979c01c65	804b79c6e780b170	209720	
+gbmicrotest/timer_tima_reload_256k_a.gb	micro	FAIL	FF80=FE FF81=FF FF82=FF	8caebb8f8552fc09	7af25d2d3be0d651	209720	
+gbmicrotest/timer_tima_reload_256k_b.gb	micro	PASS	FF80=FF FF81=FF FF82=01	000f0b6979c01c65	56a3fe7bcb2e4901	209720	
+gbmicrotest/timer_tima_reload_256k_c.gb	micro	FAIL	FF80=FF FF81=00 FF82=FF	8caebb8f8552fc09	0d9568779775a5ca	209720	
+gbmicrotest/timer_tima_reload_256k_d.gb	micro	FAIL	FF80=FF FF81=34 FF82=FF	8caebb8f8552fc09	06097476ef28df33	209724	
+gbmicrotest/timer_tima_reload_256k_e.gb	micro	FAIL	FF80=FF FF81=34 FF82=FF	8caebb8f8552fc09	fd9989da27be5d7e	209716	
+gbmicrotest/timer_tima_reload_256k_f.gb	micro	PASS	FF80=34 FF81=34 FF82=01	000f0b6979c01c65	7daedef4858ee41d	209720	
+gbmicrotest/timer_tima_reload_256k_g.gb	micro	FAIL	FF80=34 FF81=35 FF82=FF	8caebb8f8552fc09	27f637a03c03cb54	209720	
+gbmicrotest/timer_tima_reload_256k_h.gb	micro	FAIL	FF80=34 FF81=35 FF82=FF	8caebb8f8552fc09	adb2e3bb3609e908	209716	
+gbmicrotest/timer_tima_reload_256k_i.gb	micro	FAIL	FF80=34 FF81=35 FF82=FF	8caebb8f8552fc09	fc7ab86d5bf3bdeb	209720	
+gbmicrotest/timer_tima_reload_256k_j.gb	micro	PASS	FF80=35 FF81=35 FF82=01	000f0b6979c01c65	d945d4cd5e5ca3b8	209716	
+gbmicrotest/timer_tima_reload_256k_k.gb	micro	FAIL	FF80=35 FF81=36 FF82=FF	8caebb8f8552fc09	2192340b5f73c223	209716	
+gbmicrotest/timer_tima_write_a.gb	micro	PASS	FF80=7F FF81=7F FF82=01	000f0b6979c01c65	62941d3f987b7522	209720	
+gbmicrotest/timer_tima_write_b.gb	micro	FAIL	FF80=7F FF81=80 FF82=FF	8caebb8f8552fc09	a86175fddde84fe5	209720	
+gbmicrotest/timer_tima_write_c.gb	micro	FAIL	FF80=7F FF81=80 FF82=FF	8caebb8f8552fc09	f45392274aa39349	209716	
+gbmicrotest/timer_tima_write_d.gb	micro	PASS	FF80=7F FF81=7F FF82=01	000f0b6979c01c65	0e9644e3e02b9b98	209724	
+gbmicrotest/timer_tima_write_e.gb	micro	FAIL	FF80=7F FF81=FE FF82=FF	8caebb8f8552fc09	04c92af64f82ecdd	209724	
+gbmicrotest/timer_tima_write_f.gb	micro	PASS	FF80=7F FF81=7F FF82=01	000f0b6979c01c65	8a97d6ab96a025d2	209716	
+gbmicrotest/timer_tma_write_a.gb	micro	FAIL	FF80=81 FF81=71 FF82=FF	8caebb8f8552fc09	de8268f6a83644bd	209716	
+gbmicrotest/timer_tma_write_b.gb	micro	PASS	FF80=81 FF81=81 FF82=01	000f0b6979c01c65	59dc1ffecacd6fc7	209720	
+gbmicrotest/toggle_lcdc.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	1b69a2929eb719e4	209720	
+gbmicrotest/vblank2_int_halt_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	988be61e0cd08729	209716	
+gbmicrotest/vblank2_int_halt_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	ba59f8f39913ad0e	209716	
+gbmicrotest/vblank2_int_if_a.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	e71c7db868e83fde	209716	
+gbmicrotest/vblank2_int_if_b.gb	micro	FAIL	FF80=00 FF81=E1 FF82=FF	8caebb8f8552fc09	6e3b549e647a9ce8	209720	
+gbmicrotest/vblank2_int_if_c.gb	micro	FAIL	FF80=00 FF81=E1 FF82=FF	8caebb8f8552fc09	0d6bced75935cd21	209720	
+gbmicrotest/vblank2_int_if_d.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	59a199882ae940fb	209724	
+gbmicrotest/vblank2_int_inc_sled.gb	micro	FAIL	FF80=23 FF81=64 FF82=FF	8caebb8f8552fc09	b97d5bb1d4f91f02	209716	
+gbmicrotest/vblank2_int_nops_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	97b0c6ba7dd626bc	209716	
+gbmicrotest/vblank2_int_nops_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	1ffe2f5c6845e447	209716	
+gbmicrotest/vblank_int_halt_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	3b681f4697d36f99	209720	
+gbmicrotest/vblank_int_halt_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	4391c32244069a86	209720	
+gbmicrotest/vblank_int_if_a.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	539d03f94d69f235	209716	
+gbmicrotest/vblank_int_if_b.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	2c7944aabbcf081e	209720	
+gbmicrotest/vblank_int_if_c.gb	micro	FAIL	FF80=00 FF81=E2 FF82=FF	8caebb8f8552fc09	d0fc21cb58354656	209716	
+gbmicrotest/vblank_int_if_d.gb	micro	FAIL	FF80=00 FF81=E0 FF82=FF	8caebb8f8552fc09	996d64f605728d6b	209716	
+gbmicrotest/vblank_int_inc_sled.gb	micro	FAIL	FF80=1E FF81=5F FF82=FF	8caebb8f8552fc09	ff73301d0a7847f6	209716	
+gbmicrotest/vblank_int_nops_a.gb	micro	PASS	FF80=01 FF81=01 FF82=01	000f0b6979c01c65	9e3f8ac4f76cda1f	209720	
+gbmicrotest/vblank_int_nops_b.gb	micro	FAIL	FF80=01 FF81=02 FF82=FF	8caebb8f8552fc09	b900041251e66de4	209720	
+gbmicrotest/vram_read_l0_a.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	a637920595b40df4	209720	
+gbmicrotest/vram_read_l0_b.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	31985629e16b42db	209720	
+gbmicrotest/vram_read_l0_c.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	e24add98b1f30950	209720	
+gbmicrotest/vram_read_l0_d.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	2de8503dc8c7918b	209716	
+gbmicrotest/vram_read_l1_a.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	a7ca34178748af4d	209716	
+gbmicrotest/vram_read_l1_b.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	844b6955221eb165	209716	
+gbmicrotest/vram_read_l1_c.gb	micro	FAIL	FF80=F0 FF81=FF FF82=FF	8caebb8f8552fc09	005707c6d3458a22	209720	
+gbmicrotest/vram_read_l1_d.gb	micro	PASS	FF80=F0 FF81=F0 FF82=01	000f0b6979c01c65	e55946190f7c19f1	209716	
+gbmicrotest/vram_write_l0_a.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	3c11ea4bd651e9dd	209716	
+gbmicrotest/vram_write_l0_b.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	dac8674bbf2d5538	209716	
+gbmicrotest/vram_write_l0_c.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	b2c2843c836d3877	209716	
+gbmicrotest/vram_write_l0_d.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	84a300ccaf23f6d5	209716	
+gbmicrotest/vram_write_l1_a.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	28347e9a1611674d	209716	
+gbmicrotest/vram_write_l1_b.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	7ee17bc8f82f9317	209716	
+gbmicrotest/vram_write_l1_c.gb	micro	FAIL	FF80=91 FF81=F0 FF82=FF	8caebb8f8552fc09	7e8d16ffd7722c5f	209716	
+gbmicrotest/vram_write_l1_d.gb	micro	PASS	FF80=91 FF81=91 FF82=01	000f0b6979c01c65	9ef277c18da4d123	209716	
+gbmicrotest/wave_write_to_0xC003.gb	micro	UNKNOWN	FF80=00 FF81=00 FF82=00	30f371eb3dc8eb6d	32f82dae6fa02db4	209720	
+gbmicrotest/win0_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	dc08365eb27f3c19	23f40278d7b06317	209720	
+gbmicrotest/win0_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	dc08365eb27f3c19	12836b68528f5fc8	209716	
+gbmicrotest/win0_scx3_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	dc08365eb27f3c19	3596acf9a5309b89	209720	
+gbmicrotest/win0_scx3_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	dc08365eb27f3c19	10269fa6d7ede4b6	209716	
+gbmicrotest/win10_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	a3a32c5240aeb8b9	23f40278d7b06317	209720	
+gbmicrotest/win10_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	a3a32c5240aeb8b9	12836b68528f5fc8	209716	
+gbmicrotest/win10_scx3_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	a3a32c5240aeb8b9	3596acf9a5309b89	209720	
+gbmicrotest/win10_scx3_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	a3a32c5240aeb8b9	10269fa6d7ede4b6	209716	
+gbmicrotest/win11_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	5677678f5d978fc9	23f40278d7b06317	209720	
+gbmicrotest/win11_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	5677678f5d978fc9	12836b68528f5fc8	209716	
+gbmicrotest/win12_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	81e94c9853a8a859	23f40278d7b06317	209720	
+gbmicrotest/win12_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	81e94c9853a8a859	12836b68528f5fc8	209716	
+gbmicrotest/win13_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	609f0ae79dc1fe69	23f40278d7b06317	209720	
+gbmicrotest/win13_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	609f0ae79dc1fe69	12836b68528f5fc8	209716	
+gbmicrotest/win14_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	80c4c373cc509979	23f40278d7b06317	209720	
+gbmicrotest/win14_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	80c4c373cc509979	12836b68528f5fc8	209716	
+gbmicrotest/win15_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	1c448670c4cbc789	23f40278d7b06317	209720	
+gbmicrotest/win15_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	1c448670c4cbc789	12836b68528f5fc8	209716	
+gbmicrotest/win1_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	ba3ca60b59b73d29	23f40278d7b06317	209720	
+gbmicrotest/win1_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	ba3ca60b59b73d29	12836b68528f5fc8	209716	
+gbmicrotest/win2_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	f5859c6b231bf339	23f40278d7b06317	209720	
+gbmicrotest/win2_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	f5859c6b231bf339	12836b68528f5fc8	209716	
+gbmicrotest/win3_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	f62cfefe933a4c49	23f40278d7b06317	209720	
+gbmicrotest/win3_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	f62cfefe933a4c49	12836b68528f5fc8	209716	
+gbmicrotest/win4_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	765c4e42caf816d9	23f40278d7b06317	209720	
+gbmicrotest/win4_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	765c4e42caf816d9	12836b68528f5fc8	209716	
+gbmicrotest/win5_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	b222637aa40ccee9	23f40278d7b06317	209720	
+gbmicrotest/win5_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	b222637aa40ccee9	12836b68528f5fc8	209716	
+gbmicrotest/win6_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	4e359fc341316bf9	23f40278d7b06317	209720	
+gbmicrotest/win6_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	4e359fc341316bf9	12836b68528f5fc8	209716	
+gbmicrotest/win7_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	8caebb8f8552fc09	23f40278d7b06317	209720	
+gbmicrotest/win7_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	8caebb8f8552fc09	12836b68528f5fc8	209716	
+gbmicrotest/win8_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	d3923ea1e8dba599	23f40278d7b06317	209720	
+gbmicrotest/win8_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	d3923ea1e8dba599	12836b68528f5fc8	209716	
+gbmicrotest/win9_a.gb	micro	FAIL	FF80=82 FF81=83 FF82=FF	cbd18e9dadb924a9	23f40278d7b06317	209720	
+gbmicrotest/win9_b.gb	micro	FAIL	FF80=82 FF81=80 FF82=FF	cbd18e9dadb924a9	12836b68528f5fc8	209716	
+mealybug-tearoom-tests/mbc/mbc3_rtc.gb	screen	TIMEOUT		30f371eb3dc8eb6d	ab19a0155ade58d3	20971520	
+mealybug-tearoom-tests/ppu/m2_win_en_toggle.gb	screen	FAIL	ref_diff_px=5846	dce9323301e39e97	45d82dde34454741	1056708	
+mealybug-tearoom-tests/ppu/m3_bgp_change.gb	screen	FAIL	ref_diff_px=16176	eca47f6549902b25	a6fef294fbf43477	288576	
+mealybug-tearoom-tests/ppu/m3_bgp_change_sprites.gb	screen	PANIC	cpu.rs: Instruction FC is not supported on the game boy	-	-	190820	
+mealybug-tearoom-tests/ppu/m3_lcdc_bg_en_change.gb	screen	FAIL	ref_diff_px=2189	9f85e42a4afad88d	3221e305de4c56fd	1030952	
+mealybug-tearoom-tests/ppu/m3_lcdc_bg_en_change2.gb	screen	DONE		560a2ac87fce5645	8ca124545a8b0e43	1129644	
+mealybug-tearoom-tests/ppu/m3_lcdc_bg_map_change.gb	screen	PANIC	cpu.rs: Instruction FC is not supported on the game boy	-	-	319840	
+mealybug-tearoom-tests/ppu/m3_lcdc_bg_map_change2.gb	screen	DONE		560a2ac87fce5645	07d9e220f95be648	1129644	
+mealybug-tearoom-tests/ppu/m3_lcdc_obj_en_change.gb	screen	FAIL	ref_diff_px=256	4da944eb5cd7f3e9	089f977ea2b5b9b7	291632	
+mealybug-tearoom-tests/ppu/m3_lcdc_obj_en_change_variant.gb	screen	FAIL	ref_diff_px=1444	4da944eb5cd7f3e9	6abf5043a68b1e3f	291540	
+mealybug-tearoom-tests/ppu/m3_lcdc_obj_size_change.gb	screen	FAIL	ref_diff_px=310	798b61b88e239592	8a48755c0c96e4a3	383036	
+mealybug-tearoom-tests/ppu/m3_lcdc_obj_size_change_scx.gb	screen	FAIL	ref_diff_px=190	8fc8a400b6345aad	f0904ab5470bdb7a	381596	
+mealybug-tearoom-tests/ppu/m3_lcdc_tile_sel_change.gb	screen	FAIL	ref_diff_px=1020	4da944eb5cd7f3e9	fec9dfe4189d8ca9	349876	
+mealybug-tearoom-tests/ppu/m3_lcdc_tile_sel_change2.gb	screen	DONE		5e63316da65021a5	b4ca407082fe432d	1131380	
+mealybug-tearoom-tests/ppu/m3_lcdc_tile_sel_win_change.gb	screen	FAIL	ref_diff_px=1336	4da944eb5cd7f3e9	1c79d1c94804a3a5	349916	
+mealybug-tearoom-tests/ppu/m3_lcdc_tile_sel_win_change2.gb	screen	DONE		5e63316da65021a5	c3bbf4ee8582e34f	1131420	
+mealybug-tearoom-tests/ppu/m3_lcdc_win_en_change_multiple.gb	screen	FAIL	ref_diff_px=8982	3d841a5fd2e0184d	ac84900e237c2ede	1056772	
+mealybug-tearoom-tests/ppu/m3_lcdc_win_en_change_multiple_wx.gb	screen	FAIL	ref_diff_px=5885	a35cfb3af484eb4d	5355d9617940dcff	966388	
+mealybug-tearoom-tests/ppu/m3_lcdc_win_map_change.gb	screen	PANIC	cpu.rs: Instruction FC is not supported on the game boy	-	-	262552	
+mealybug-tearoom-tests/ppu/m3_lcdc_win_map_change2.gb	screen	DONE		158d3076bb53727b	4af9c385c89481b5	1139616	
+mealybug-tearoom-tests/ppu/m3_obp0_change.gb	screen	FAIL	ref_diff_px=142	13e5c200d580b6cd	1b8e1ae3c01198d4	291540	
+mealybug-tearoom-tests/ppu/m3_scx_high_5_bits.gb	screen	FAIL	ref_diff_px=9808	5759b61a0b943100	989a85a88c69eba9	1030888	
+mealybug-tearoom-tests/ppu/m3_scx_high_5_bits_change2.gb	screen	DONE		560a2ac87fce5645	7311266e38ca00c8	1129620	
+mealybug-tearoom-tests/ppu/m3_scx_low_3_bits.gb	screen	FAIL	ref_diff_px=320	6d35d9340e7a100d	a00a648d54e65fc6	937420	
+mealybug-tearoom-tests/ppu/m3_scy_change.gb	screen	FAIL	ref_diff_px=9544	0e162c094ae661a8	4bf78dda745fda37	1030896	
+mealybug-tearoom-tests/ppu/m3_scy_change2.gb	screen	DONE		560a2ac87fce5645	d097e67bb0226938	1129620	
+mealybug-tearoom-tests/ppu/m3_window_timing.gb	screen	FAIL	ref_diff_px=1215	e1a69758ade8f525	f143920d4a9f93ab	966284	
+mealybug-tearoom-tests/ppu/m3_window_timing_wx_0.gb	screen	FAIL	ref_diff_px=954	e1a69758ade8f525	c82922037d829f00	966284	
+mealybug-tearoom-tests/ppu/m3_wx_4_change.gb	screen	FAIL	ref_diff_px=11888	bf0f17147a4723a1	f56d6ae37bf12208	1056668	
+mealybug-tearoom-tests/ppu/m3_wx_4_change_sprites.gb	screen	FAIL	ref_diff_px=10	22a03825d988cda5	0e23dece408c7a90	1198220	
+mealybug-tearoom-tests/ppu/m3_wx_5_change.gb	screen	FAIL	ref_diff_px=11471	8b84a69b58e98ea6	53ea90021939982f	564124	
+mealybug-tearoom-tests/ppu/m3_wx_6_change.gb	screen	FAIL	ref_diff_px=8550	8b84a69b58e98ea6	53ea90021939982f	564124	
+mealybug-tearoom-tests/ppu/win_without_bg.gb	screen	DONE		365b02b906cffec8	6f020643cb3df182	494992	
+mooneye-test-suite/acceptance/add_sp_e_timing.gb	fib	TIMEOUT		21dcc242bbb6e64c	6e85670c8fbcb788	83886080	
+mooneye-test-suite/acceptance/bits/mem_oam.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	49d77ac899362d8c	5e6db24aca436a7c	718996	
+mooneye-test-suite/acceptance/bits/reg_f.gb	fib	PASS		e7953b7c95ce743b	845060ffbd5f6937	732152	
+mooneye-test-suite/acceptance/bits/unused_hwio-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	54b7a4365251d53d	4918e137161d70bb	725236	
+mooneye-test-suite/acceptance/boot_div-dmgABCmgb.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	e22e947a1f2a3a5b	44696ce38f9c1321	734936	
+mooneye-test-suite/acceptance/boot_hwio-dmgABCmgb.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	89c813972398ede7	98ded052c18e3f30	720968	
+mooneye-test-suite/acceptance/boot_regs-dmgABC.gb	fib	PASS		f6c53fff0f8c84df	bfd01f157a44ac81	734036	
+mooneye-test-suite/acceptance/call_cc_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	a6bc96ccc897d94e	858896	
+mooneye-test-suite/acceptance/call_cc_timing2.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	7471c7a9e79e8b0d	9826b21573e6f42f	1015600	
+mooneye-test-suite/acceptance/call_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	28fb97c8555d7e01	858896	
+mooneye-test-suite/acceptance/call_timing2.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	702288b5e7842cb5	c603f0e4ec4427fd	1015604	
+mooneye-test-suite/acceptance/di_timing-GS.gb	fib	PASS		8d764179b8c54a4a	7e8582a9be7749db	1069404	
+mooneye-test-suite/acceptance/div_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	c12ff32c62a4afab	b2baeb341463d9f3	733544	
+mooneye-test-suite/acceptance/ei_sequence.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	f04e619b84d1bf53	d24691cb98bc53c4	718428	
+mooneye-test-suite/acceptance/ei_timing.gb	fib	PASS		e77fb418949ed684	a749df2a779a3b6e	732144	
+mooneye-test-suite/acceptance/halt_ime0_ei.gb	fib	PASS		8d764179b8c54a4a	becb2c5cd5604f27	718316	
+mooneye-test-suite/acceptance/halt_ime0_nointr_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	1710338d04543c64	712f663371f73a8b	1014028	
+mooneye-test-suite/acceptance/halt_ime1_timing.gb	fib	PASS		b53e21c05edab1b5	d58bf4cb20a4b4b0	731840	
+mooneye-test-suite/acceptance/halt_ime1_timing2-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	8e02d14539ef1cfe	3d644d35f8df3094	1295648	
+mooneye-test-suite/acceptance/if_ie_registers.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	124c4637da2b4878	616abba791abee9e	733848	
+mooneye-test-suite/acceptance/instr/daa.gb	fib	PASS		8d764179b8c54a4a	9700527923a7294c	1560764	
+mooneye-test-suite/acceptance/interrupts/ie_push.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	bdfe2b5dea7df358	f08146d194e66491	719056	
+mooneye-test-suite/acceptance/intr_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	45f38727eb0c6277	1814528d0190799e	733132	
+mooneye-test-suite/acceptance/jp_cc_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	94305282d8c3610f	858888	
+mooneye-test-suite/acceptance/jp_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	8a97485d9845aa4c	858888	
+mooneye-test-suite/acceptance/ld_hl_sp_e_timing.gb	fib	PANIC	cpu.rs: Instruction FC is not supported on the game boy	-	-	206088	
+mooneye-test-suite/acceptance/oam_dma/basic.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	8d3ee3d65cc4e369	65c7c64700480fa8	727988	
+mooneye-test-suite/acceptance/oam_dma/reg_read.gb	fib	PANIC	mmu.rs: Attempted to read from DMA transfer register	-	-	67340	
+mooneye-test-suite/acceptance/oam_dma/sources-GS.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/acceptance/oam_dma_restart.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	e7b174471868ff42	6af197c665b3735a	943820	
+mooneye-test-suite/acceptance/oam_dma_start.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	4c4cf7b1a4832dff	8ec982baa96c2cce	870324	
+mooneye-test-suite/acceptance/oam_dma_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	e7b174471868ff42	da3a4e8cd24d2890	943804	
+mooneye-test-suite/acceptance/pop_timing.gb	fib	PANIC	mmu.rs: Unhandled register read for addr: FF03	-	-	892	
+mooneye-test-suite/acceptance/ppu/hblank_ly_scx_timing-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	2d8197cba02f9c99	50f26925e9c0619a	935784	
+mooneye-test-suite/acceptance/ppu/intr_1_2_timing-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	7f30e0eb8bf2df7e	adfc2b329b649946	943884	
+mooneye-test-suite/acceptance/ppu/intr_2_0_timing.gb	fib	PASS		b949751d087593df	1e5ffc9f8ca82755	872608	
+mooneye-test-suite/acceptance/ppu/intr_2_mode0_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	58750f420e83d2a1	6ee041ae61bb2355	873584	
+mooneye-test-suite/acceptance/ppu/intr_2_mode0_timing_sprites.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	cd03071e4a528c1b	86d1101516f8a3a7	1591572	
+mooneye-test-suite/acceptance/ppu/intr_2_mode3_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	55f9328bbd25b9a4	02b57d96c1d87b25	873588	
+mooneye-test-suite/acceptance/ppu/intr_2_oam_ok_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0c581d9beea88993	e98cb0d1cc122a8e	873584	
+mooneye-test-suite/acceptance/ppu/lcdon_timing-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	7e49cbeee142073d	9e9f2f8f0dea0430	1320508	
+mooneye-test-suite/acceptance/ppu/lcdon_write_timing-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	a103d9dfa818febd	1285eaeab1d074bc	2511872	
+mooneye-test-suite/acceptance/ppu/stat_irq_blocking.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	998b7cc887a59fdc	872c6d8342c5de0f	719000	
+mooneye-test-suite/acceptance/ppu/stat_lyc_onoff.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	4c6391b9a4e20bb9	e6566bf8ebb778e0	718860	
+mooneye-test-suite/acceptance/ppu/vblank_stat_intr-GS.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	753692887f5676be	792f46facb8fee0e	1295732	
+mooneye-test-suite/acceptance/push_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	5ef0997ffcd20705	c902a6ef0df65ddb	944528	
+mooneye-test-suite/acceptance/rapid_di_ei.gb	fib	PASS		85cdb4f03af3bdc2	dfb8fd814fdfdd2c	732764	
+mooneye-test-suite/acceptance/ret_cc_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	f1899074a04bead9	858876	
+mooneye-test-suite/acceptance/ret_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	a9fff64bac71239e	858876	
+mooneye-test-suite/acceptance/reti_intr_timing.gb	fib	PASS		9f65ccb254e8666a	bdf76fd8d0d87c83	732456	
+mooneye-test-suite/acceptance/reti_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0d9a2066cf0daaf4	a9fff64bac71239e	858876	
+mooneye-test-suite/acceptance/rst_timing.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	3e513d65e5f10942	8b2d618b49924c49	944556	
+mooneye-test-suite/acceptance/serial/boot_sclk_align-dmgABCmgb.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	0263b76c03fd1ee8	3aa57b00c6b54bb2	718508	
+mooneye-test-suite/acceptance/timer/div_write.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	643b72b2e4bae383	cbd346d51858550b	718240	
+mooneye-test-suite/acceptance/timer/rapid_toggle.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	be14b035feb3ec96	ecfaa5b3cf94c88e	733240	
+mooneye-test-suite/acceptance/timer/tim00.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	c82a8219212fa903	a0513f622560ba47	733136	
+mooneye-test-suite/acceptance/timer/tim00_div_trigger.gb	fib	PASS		bd91c0c79ff2c9e2	46557ca929edfbb6	732152	
+mooneye-test-suite/acceptance/timer/tim01.gb	fib	PASS		460a87650232ed59	d5280af50d8fd285	732160	
+mooneye-test-suite/acceptance/timer/tim01_div_trigger.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	5405df5f1f4eb9ab	c5159ef3b34d1e53	733216	
+mooneye-test-suite/acceptance/timer/tim10.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	c82a8219212fa903	cec30afa380bc8d3	733116	
+mooneye-test-suite/acceptance/timer/tim10_div_trigger.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	82d69c263d355806	a36298c6c4380235	733132	
+mooneye-test-suite/acceptance/timer/tim11.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	c82a8219212fa903	a0513f622560ba47	733136	
+mooneye-test-suite/acceptance/timer/tim11_div_trigger.gb	fib	PASS		bd91c0c79ff2c9e2	2cdf6d311218594a	732148	
+mooneye-test-suite/acceptance/timer/tima_reload.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	2637c1d525e728fd	02a0e7ca2ad41dc8	734828	
+mooneye-test-suite/acceptance/timer/tima_write_reloading.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	fa84ffb39f3c12cd	dcf0280c212b6511	733984	
+mooneye-test-suite/acceptance/timer/tma_write_reloading.gb	fib	FAIL	regs=[42, 42, 42, 42, 42, 42]	b783f7852b9fe4cb	22ffa8640cfe17d1	733904	
+mooneye-test-suite/emulator-only/mbc1/bits_bank1.gb	fib	PASS		8d764179b8c54a4a	4d8a95b96769af33	12515712	
+mooneye-test-suite/emulator-only/mbc1/bits_bank2.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	40	
+mooneye-test-suite/emulator-only/mbc1/bits_mode.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	4384	
+mooneye-test-suite/emulator-only/mbc1/bits_ramg.gb	fib	PASS		8d764179b8c54a4a	6780477bfa5fcb61	24453788	
+mooneye-test-suite/emulator-only/mbc1/multicart_rom_8Mb.gb	fib	PANIC	cartridge.rs: Only support 5 bits for ROM bank selection	-	-	0	
+mooneye-test-suite/emulator-only/mbc1/ram_256kb.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	3648	
+mooneye-test-suite/emulator-only/mbc1/ram_64kb.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	3648	
+mooneye-test-suite/emulator-only/mbc1/rom_16Mb.gb	fib	PANIC	cartridge.rs: Only support 5 bits for ROM bank selection	-	-	0	
+mooneye-test-suite/emulator-only/mbc1/rom_1Mb.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	32868	
+mooneye-test-suite/emulator-only/mbc1/rom_2Mb.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	32868	
+mooneye-test-suite/emulator-only/mbc1/rom_4Mb.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	32868	
+mooneye-test-suite/emulator-only/mbc1/rom_512kb.gb	fib	PANIC	cartridge.rs: Have not implemented bank mode select for MBC1	-	-	32868	
+mooneye-test-suite/emulator-only/mbc1/rom_8Mb.gb	fib	PANIC	cartridge.rs: Only support 5 bits for ROM bank selection	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/bits_ramg.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 6	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/bits_romb.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 6	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/bits_unused.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 6	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/ram.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 6	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/rom_1Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/rom_2Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc2/rom_512kb.gb	fib	PANIC	mmu.rs: not yet implemented: Unsupported MBC: 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_16Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_1Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_2Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_32Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_4Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_512kb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_64Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/emulator-only/mbc5/rom_8Mb.gb	fib	PANIC	mmu.rs: not yet implemented: Support MBC 5	-	-	0	
+mooneye-test-suite/manual-only/sprite_priority.gb	screen	PASS	ref_diff_px=0	b99a8fa638d3d0ae	44e62e75070136d7	874484	

@@ -1,0 +1,7 @@
+# Pinned so a fresh checkout builds the same way everywhere (laptop, cloud, CI).
+# Bump deliberately, and re-run the test-ROM suite (see tests/rom_suite/README.md)
+# to confirm `expected.tsv` does not change.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
