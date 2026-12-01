@@ -365,19 +365,28 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
- "clap",
  "enumset",
  "libtest-mimic",
  "png",
  "proptest",
  "rmp-serde",
- "sdl2",
  "serde",
  "serde-big-array",
  "serde_json",
  "twox-hash",
  "typetag",
  "zstd",
+]
+
+[[package]]
+name = "gbrs-sdl"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "enumset",
+ "gbrs",
+ "sdl2",
 ]
 
 [[package]]

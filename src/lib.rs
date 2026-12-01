@@ -18,6 +18,10 @@ pub use ppu::Color;
 pub use ppu::Mode;
 use serde::{Deserialize, Serialize};
 
+/// Number of master clock cycles (T-cycles at 4 MiHz) in one full LCD frame:
+/// 154 scanlines of 456 cycles each. See https://gbdev.io/pandocs/Rendering.html
+pub const CYCLES_PER_FRAME: u32 = 70224;
+
 #[derive(Serialize, Deserialize)]
 pub struct Emulator {
     // TODO: make this private and make a pub function that returns debug info instead
@@ -92,6 +96,17 @@ impl Emulator {
     /// Returns the number of master clock cycles (at 4 MiHz) that the instruction takes. E.g. executing the NOP instruction will return 4
     pub fn step(&mut self) -> u8 {
         self.cpu.step()
+    }
+
+    /// Execute instructions until at least [`CYCLES_PER_FRAME`] cycles have elapsed.
+    ///
+    /// The last instruction may overshoot the frame boundary by a few cycles; the overshoot is
+    /// not carried over to the next call.
+    pub fn run_frame(&mut self) {
+        let mut cycles: u32 = 0;
+        while cycles < CYCLES_PER_FRAME {
+            cycles += self.step() as u32;
+        }
     }
 
     pub fn set_pressed_buttons(&mut self, pressed: EnumSet<joypad::Button>) {
