@@ -61,6 +61,14 @@ change the terminal's font size, so you have to make it fit:
 - iTerm2: turn off "Ambiguous characters are double-width" (Profiles > Text), or the picture
   comes out twice as wide.
 
+## Colours
+
+Text uses 24-bit colour if the `COLORTERM` environment variable says the terminal supports
+it (`truecolor` or `24bit`, as Ghostty, kitty, iTerm2 and WezTerm set). Otherwise, as in
+macOS Terminal.app, it uses the nearest of the 256 standard colours, which are a little off
+(the green palette's dark shade is gray). To override, run with `COLORTERM=truecolor` or
+`COLORTERM=`.
+
 ## How it works
 
 - `main.rs`: command line, and the main loop. Emulation runs at the real 59.73 frames per
@@ -74,8 +82,9 @@ change the terminal's font size, so you have to make it fit:
 - `render.rs`: the renderers, which turn a frame into terminal output. Both send nothing when
   the screen is unchanged.
   - `kitty.rs`: scales the frame itself (nearest neighbour; terminals would blur it) to the
-    exact pixel size it is shown at, and sends it as a 2-bit PNG of 10-30 KB.
+    exact pixel size it is shown at, and sends it as a 2-bit PNG of about 10-30 KB.
   - `halfblock.rs`: only cells that changed since the last drawn frame are sent, and colours
-    are only sent when they change. A scrolling scene costs a few KB per frame.
+    are only sent when they change, as 24-bit or 256-colour codes. A scrolling scene costs a
+    few KB per frame.
 - `screen.rs`: the terminal size, centring the game, and the "too small" message.
 - `input.rs`: key bindings and the held-key logic.

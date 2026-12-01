@@ -8,6 +8,9 @@
 //! - only redraws cells that differ from the frame it last drew, moving the cursor to them,
 //! - only sends a colour when it differs from the one the terminal already has selected,
 //! - picks whichever of the four glyphs needs the fewest colour changes.
+//!
+//! Colours are sent as 24-bit RGB if the terminal says it supports that, else as the nearest
+//! of the xterm 256 colours.
 
 use std::io::Write;
 
@@ -32,9 +35,10 @@ const SPACE: &str = " ";
 const REPRINT_GAP: usize = 3;
 
 pub struct HalfBlock {
-    /// SGR parameters selecting each shade as the foreground, e.g. `38;2;224;248;208`.
+    /// SGR parameters selecting each shade as the foreground, e.g. `38;2;224;248;208` or
+    /// `38;5;194`.
     fg_params: [String; 4],
-    /// Same for the background, e.g. `48;2;224;248;208`.
+    /// Same for the background, e.g. `48;2;224;248;208` or `48;5;194`.
     bg_params: [String; 4],
     /// The frame the terminal is showing, or `None` if the next draw must repaint everything.
     drawn: Option<Box<Frame>>,
@@ -44,8 +48,14 @@ pub struct HalfBlock {
 }
 
 impl HalfBlock {
-    pub fn new(palette: [Rgb; 4]) -> Self {
-        let params = |kind: u8| palette.map(|(r, g, b)| format!("{kind};2;{r};{g};{b}"));
+    /// `truecolor`: send 24-bit colours, else the nearest xterm 256 colours.
+    pub fn new(palette: [Rgb; 4], truecolor: bool) -> Self {
+        let params = |kind: u8| {
+            palette.map(|(r, g, b)| match truecolor {
+                true => format!("{kind};2;{r};{g};{b}"),
+                false => format!("{kind};5;{}", nearest_256((r, g, b))),
+            })
+        };
         HalfBlock {
             fg_params: params(38),
             bg_params: params(48),
@@ -152,6 +162,39 @@ fn cell_at(frame: &Frame, row: usize, col: usize) -> Cell {
     (frame[2 * row][col], frame[2 * row + 1][col])
 }
 
+/// Whether the terminal says it supports 24-bit colour. Ghostty, kitty, iTerm2 and WezTerm do.
+/// Terminals that don't, such as macOS Terminal.app, read each number of a 24-bit colour as
+/// an attribute of its own: the green palette's `48;2;52;104;86` includes 104, a blue
+/// background.
+pub fn truecolor_supported() -> bool {
+    matches!(
+        std::env::var("COLORTERM").as_deref(),
+        Ok("truecolor" | "24bit")
+    )
+}
+
+/// The xterm 256 colour closest to `rgb`. Colours 0-15 are left out: terminals let users
+/// change them.
+fn nearest_256((r, g, b): Rgb) -> u8 {
+    let distance = |(r2, g2, b2): Rgb| {
+        let d = |a: u8, b: u8| (a as i32 - b as i32).pow(2);
+        d(r, r2) + d(g, g2) + d(b, b2)
+    };
+    (16..=255).min_by_key(|&n| distance(xterm_rgb(n))).unwrap()
+}
+
+/// RGB of xterm 256 colour `n`, for 16-255: a 6x6x6 colour cube, then 24 grays.
+fn xterm_rgb(n: u8) -> Rgb {
+    const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+    if n >= 232 {
+        let v = 8 + 10 * (n - 232);
+        (v, v, v)
+    } else {
+        let i = (n - 16) as usize;
+        (LEVELS[i / 36], LEVELS[i / 6 % 6], LEVELS[i % 6])
+    }
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
@@ -164,23 +207,26 @@ pub mod tests {
         Color::Black,
     ];
 
-    /// A tiny terminal model that understands exactly what the encoder emits: CUP, the 24-bit
-    /// SGR colours and the four glyphs. Returns each cell's (top, bottom) pixels in RGB.
+    /// A tiny terminal model that understands exactly what the encoder emits: CUP, the SGR
+    /// colours (only 24-bit ones if `truecolor`, else only 256 ones) and the four glyphs.
+    /// Returns each cell's (top, bottom) pixels in RGB.
     pub struct TestTerminal {
         pub cols: usize,
         pub rows: usize,
         pub cells: Vec<Vec<Option<(Rgb, Rgb)>>>,
+        truecolor: bool,
         cursor: (usize, usize),
         fg: Option<Rgb>,
         bg: Option<Rgb>,
     }
 
     impl TestTerminal {
-        pub fn new(cols: usize, rows: usize) -> Self {
+        pub fn new(cols: usize, rows: usize, truecolor: bool) -> Self {
             TestTerminal {
                 cols,
                 rows,
                 cells: vec![vec![None; cols]; rows],
+                truecolor,
                 cursor: (0, 0),
                 fg: None,
                 bg: None,
@@ -229,21 +275,32 @@ pub mod tests {
             match (end, nums.as_slice()) {
                 ('H', [row, col]) => self.cursor = (*col as usize - 1, *row as usize - 1),
                 ('m', _) => {
-                    for sgr in nums.chunks(5) {
-                        let rgb = (sgr[2] as u8, sgr[3] as u8, sgr[4] as u8);
-                        match sgr[..2] {
-                            [38, 2] => self.fg = Some(rgb),
-                            [48, 2] => self.bg = Some(rgb),
+                    let mut rest = nums.as_slice();
+                    while !rest.is_empty() {
+                        let (rgb, len) = match (self.truecolor, rest) {
+                            (true, [_, 2, r, g, b, ..]) => ((*r as u8, *g as u8, *b as u8), 5),
+                            (false, [_, 5, n, ..]) => (xterm_rgb(*n as u8), 3),
+                            _ => panic!("unexpected SGR {params}"),
+                        };
+                        match rest[0] {
+                            38 => self.fg = Some(rgb),
+                            48 => self.bg = Some(rgb),
                             _ => panic!("unexpected SGR {params}"),
                         }
+                        rest = &rest[len..];
                     }
                 }
                 _ => panic!("unexpected CSI {params}{end}"),
             }
         }
 
-        /// Asserts that the screen at (`left`, `top`) shows `frame` in `palette`.
+        /// Asserts that the screen at (`left`, `top`) shows `frame` in `palette` (or in its
+        /// nearest 256 colours).
         pub fn assert_shows(&self, frame: &Frame, palette: [Rgb; 4], left: usize, top: usize) {
+            let palette = match self.truecolor {
+                true => palette,
+                false => palette.map(|rgb| xterm_rgb(nearest_256(rgb))),
+            };
             for row in 0..ROWS as usize {
                 for col in 0..COLS as usize {
                     let (t, b) = cell_at(frame, row, col);
@@ -282,22 +339,28 @@ pub mod tests {
         out
     }
 
+    /// Both colour modes: 24-bit, then 256 colours.
+    const MODES: [bool; 2] = [true, false];
+
     #[test]
     fn first_draw_paints_every_cell_correctly() {
-        let palette = Palette::Green.colors();
-        for (seed, flat) in [(1, false), (2, true), (3, true)] {
-            let frame = random_frame(seed, flat);
-            let mut encoder = HalfBlock::new(palette);
-            let mut term = TestTerminal::new(160, 72);
-            term.feed(&draw(&mut encoder, &frame, 0, 0));
-            term.assert_shows(&frame, palette, 0, 0);
+        for truecolor in MODES {
+            for palette in [Palette::Green.colors(), Palette::Gray.colors()] {
+                for (seed, flat) in [(1, false), (2, true), (3, true)] {
+                    let frame = random_frame(seed, flat);
+                    let mut encoder = HalfBlock::new(palette, truecolor);
+                    let mut term = TestTerminal::new(160, 72, truecolor);
+                    term.feed(&draw(&mut encoder, &frame, 0, 0));
+                    term.assert_shows(&frame, palette, 0, 0);
+                }
+            }
         }
     }
 
     #[test]
     fn unchanged_frame_costs_zero_bytes() {
         let frame = random_frame(4, true);
-        let mut encoder = HalfBlock::new(Palette::Green.colors());
+        let mut encoder = HalfBlock::new(Palette::Green.colors(), true);
         assert!(!draw(&mut encoder, &frame, 0, 0).is_empty());
         assert!(draw(&mut encoder, &frame, 0, 0).is_empty());
     }
@@ -306,54 +369,77 @@ pub mod tests {
     fn invalidate_forces_a_full_repaint() {
         let palette = Palette::Gray.colors();
         let frame = random_frame(5, true);
-        let mut encoder = HalfBlock::new(palette);
-        draw(&mut encoder, &frame, 0, 0);
-        encoder.invalidate();
-        let mut term = TestTerminal::new(160, 72);
-        term.feed(&draw(&mut encoder, &frame, 0, 0));
-        term.assert_shows(&frame, palette, 0, 0);
+        for truecolor in MODES {
+            let mut encoder = HalfBlock::new(palette, truecolor);
+            draw(&mut encoder, &frame, 0, 0);
+            encoder.invalidate();
+            let mut term = TestTerminal::new(160, 72, truecolor);
+            term.feed(&draw(&mut encoder, &frame, 0, 0));
+            term.assert_shows(&frame, palette, 0, 0);
+        }
     }
 
     #[test]
     fn diff_updates_only_changed_cells() {
         let palette = Palette::Green.colors();
-        let mut encoder = HalfBlock::new(palette);
-        let mut term = TestTerminal::new(160, 72);
-        let mut frame = random_frame(6, true);
-        term.feed(&draw(&mut encoder, &frame, 0, 0));
+        for truecolor in MODES {
+            let mut encoder = HalfBlock::new(palette, truecolor);
+            let mut term = TestTerminal::new(160, 72, truecolor);
+            let mut frame = random_frame(6, true);
+            term.feed(&draw(&mut encoder, &frame, 0, 0));
 
-        // Change a few scattered pixels: the update must be small and still exact.
-        for (x, y) in [(0, 0), (159, 143), (80, 71), (81, 71), (10, 100)] {
-            frame[y][x] = ALL[(frame[y][x] as usize + 1) % 4];
+            // Change a few scattered pixels: the update must be small and still exact.
+            for (x, y) in [(0, 0), (159, 143), (80, 71), (81, 71), (10, 100)] {
+                frame[y][x] = ALL[(frame[y][x] as usize + 1) % 4];
+            }
+            let update = draw(&mut encoder, &frame, 0, 0);
+            assert!(update.len() < 200, "update was {} bytes", update.len());
+            term.feed(&update);
+            term.assert_shows(&frame, palette, 0, 0);
+
+            // A completely different frame, still exact.
+            let frame = random_frame(7, false);
+            term.feed(&draw(&mut encoder, &frame, 0, 0));
+            term.assert_shows(&frame, palette, 0, 0);
         }
-        let update = draw(&mut encoder, &frame, 0, 0);
-        assert!(update.len() < 200, "update was {} bytes", update.len());
-        term.feed(&update);
-        term.assert_shows(&frame, palette, 0, 0);
-
-        // A completely different frame, still exact.
-        let frame = random_frame(7, false);
-        term.feed(&draw(&mut encoder, &frame, 0, 0));
-        term.assert_shows(&frame, palette, 0, 0);
     }
 
     #[test]
     fn draws_at_an_offset_without_touching_other_cells() {
         let palette = Palette::Green.colors();
         let frame = random_frame(8, true);
-        let mut encoder = HalfBlock::new(palette);
-        // TestTerminal panics on writes outside its 170x80 screen.
-        let mut term = TestTerminal::new(170, 80);
-        term.feed(&draw(&mut encoder, &frame, 5, 4));
-        term.assert_shows(&frame, palette, 5, 4);
-        let painted = term.cells.iter().flatten().filter(|c| c.is_some()).count();
-        assert_eq!(painted, 160 * 72);
+        for truecolor in MODES {
+            let mut encoder = HalfBlock::new(palette, truecolor);
+            // TestTerminal panics on writes outside its 170x80 screen.
+            let mut term = TestTerminal::new(170, 80, truecolor);
+            term.feed(&draw(&mut encoder, &frame, 5, 4));
+            term.assert_shows(&frame, palette, 5, 4);
+            let painted = term.cells.iter().flatten().filter(|c| c.is_some()).count();
+            assert_eq!(painted, 160 * 72);
+        }
+    }
+
+    #[test]
+    fn nearest_256_keeps_the_four_shades_apart_and_in_order() {
+        let luma = |(r, g, b): Rgb| 299 * r as u32 + 587 * g as u32 + 114 * b as u32;
+        for palette in [Palette::Green.colors(), Palette::Gray.colors()] {
+            let shown = palette.map(|rgb| xterm_rgb(nearest_256(rgb)));
+            // Lightest to darkest, each clearly darker than the one before.
+            for pair in shown.windows(2) {
+                assert!(luma(pair[0]) > luma(pair[1]) + 30_000, "{shown:?}");
+            }
+        }
+        assert_eq!(
+            Palette::Green.colors().map(nearest_256),
+            [194, 107, 239, 233]
+        );
+        assert_eq!(Palette::Gray.colors().map(nearest_256), [231, 248, 240, 16]);
     }
 
     #[test]
     fn exact_bytes_for_a_blank_screen() {
         let frame = [[Color::White; 160]; 144];
-        let mut encoder = HalfBlock::new(Palette::Green.colors());
+        let mut encoder = HalfBlock::new(Palette::Green.colors(), true);
         let out = draw(&mut encoder, &frame, 0, 0);
         // Each row: one cursor move, then 160 spaces. Only the first row selects the colour.
         let mut want = b"\x1b[1;1H\x1b[48;2;224;248;208m".to_vec();
@@ -374,8 +460,17 @@ pub mod tests {
         // Cell 0: black over white. Cell 1: white over black. The second needs no SGR at all.
         frame[0][0] = Color::Black;
         frame[1][1] = Color::Black;
-        let mut encoder = HalfBlock::new(Palette::Gray.colors());
+        let mut encoder = HalfBlock::new(Palette::Gray.colors(), true);
         let out = String::from_utf8(draw(&mut encoder, &frame, 0, 0)).unwrap();
         assert!(out.starts_with("\x1b[1;1H\x1b[38;2;0;0;0;48;2;255;255;255m▀▄ "));
+    }
+
+    #[test]
+    fn exact_bytes_in_256_colours() {
+        let mut frame = [[Color::White; 160]; 144];
+        frame[0][0] = Color::Black;
+        let mut encoder = HalfBlock::new(Palette::Green.colors(), false);
+        let out = String::from_utf8(draw(&mut encoder, &frame, 0, 0)).unwrap();
+        assert!(out.starts_with("\x1b[1;1H\x1b[38;5;233;48;5;194m▀ "));
     }
 }

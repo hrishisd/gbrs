@@ -109,7 +109,10 @@ fn play(
     let mut renderer = if terminal.use_graphics {
         Renderer::Kitty(Kitty::new(palette.colors()))
     } else {
-        Renderer::HalfBlock(HalfBlock::new(palette.colors()))
+        Renderer::HalfBlock(HalfBlock::new(
+            palette.colors(),
+            halfblock::truecolor_supported(),
+        ))
     };
 
     let mut keys = HeldKeys::new(terminal.has_release_events);
