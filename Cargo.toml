@@ -1,6 +1,6 @@
 [workspace]
 # Frontends live in member crates so the core library has no SDL dependency.
-members = ["gbrs-sdl"]
+members = ["gbrs-sdl", "gbrs-term"]
 
 [package]
 name = "gbrs"
