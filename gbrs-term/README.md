@@ -4,8 +4,8 @@ Play Game Boy games in a terminal. In kitty and Ghostty (the terminals graphics 
 in), the screen is a sharp picture filling the window, drawn with the
 [kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Other terminals
 that say they support the protocol get the picture too, and may work; if one looks wrong, use
-`--renderer text`. All other terminals, and anything inside tmux, get text: each character
-cell shows two pixels with the half-block characters `▀ ▄ █`, so the full 160x144 screen needs
+`--renderer text`. All other terminals, iTerm2 (its image drawing is too slow for 60 fps;
+`--renderer kitty` forces it), and anything inside tmux get text: each character cell shows two pixels with the half-block characters `▀ ▄ █`, so the full 160x144 screen needs
 **160 columns x 72 rows**.
 
 ```sh
@@ -61,21 +61,32 @@ change the terminal's font size, so you have to make it fit:
 - iTerm2: turn off "Ambiguous characters are double-width" (Profiles > Text), or the picture
   comes out twice as wide.
 
+## Colours
+
+Text uses 24-bit colour if the `COLORTERM` environment variable says the terminal supports
+it (`truecolor` or `24bit`, as Ghostty, kitty, iTerm2 and WezTerm set). Otherwise, as in
+macOS Terminal.app, it uses the nearest of the 256 standard colours, which are a little off
+(the green palette's dark shade is gray). To override, run with `COLORTERM=truecolor` or
+`COLORTERM=`.
+
 ## How it works
 
 - `main.rs`: command line, and the main loop. Emulation runs at the real 59.73 frames per
   second. After each frame it draws, unless the terminal is still busy with the previous
   frame; then the frame is skipped, so a slow terminal never slows the game down.
 - `terminal.rs`: sets up the terminal (raw mode, alternate screen, no cursor, no line wrap,
-  key release reporting) and restores it on exit, on errors and on panics. At startup it asks
+  key release reporting) and restores it on exit, on errors and on panics. Meanwhile stderr,
+  where the emulator prints warnings, goes to `gbrs-term-<uid>.log` in the temp folder, so they
+  don't land in the picture; gbrs-term says on exit if there were any. At startup it asks
   the terminal, in one round trip, whether it reports key releases and supports kitty
   graphics. Frames are written by a separate thread, one `write` per frame, wrapped in
   synchronized output so the terminal never shows half a frame.
 - `render.rs`: the renderers, which turn a frame into terminal output. Both send nothing when
   the screen is unchanged.
   - `kitty.rs`: scales the frame itself (nearest neighbour; terminals would blur it) to the
-    exact pixel size it is shown at, and sends it as a 2-bit PNG of 10-30 KB.
+    exact pixel size it is shown at, and sends it as a 2-bit PNG of about 10-30 KB.
   - `halfblock.rs`: only cells that changed since the last drawn frame are sent, and colours
-    are only sent when they change. A scrolling scene costs a few KB per frame.
+    are only sent when they change, as 24-bit or 256-colour codes. A scrolling scene costs a
+    few KB per frame.
 - `screen.rs`: the terminal size, centring the game, and the "too small" message.
 - `input.rs`: key bindings and the held-key logic.

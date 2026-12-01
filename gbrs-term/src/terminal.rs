@@ -1,9 +1,12 @@
 //! Terminal setup and teardown, and the thread that writes frames to the terminal.
 
+use std::fs::File;
 use std::io::{self, Write};
-use std::os::fd::BorrowedFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::Mutex;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -28,6 +31,10 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static KEYBOARD_FLAGS_PUSHED: AtomicBool = AtomicBool::new(false);
 /// True if we may have shown a kitty graphics picture, which must be deleted on exit.
 static GRAPHICS: AtomicBool = AtomicBool::new(false);
+/// The real stderr, while stderr goes to the log file.
+static SAVED_STDERR: Mutex<Option<OwnedFd>> = Mutex::new(None);
+/// True once stderr went to the log file.
+static LOGGED: AtomicBool = AtomicBool::new(false);
 
 /// How long to wait for the terminal to answer `query`. Every terminal answers within
 /// milliseconds; this only matters for one that never answers.
@@ -55,6 +62,9 @@ impl Terminal {
             has_release_events: false,
             use_graphics: false,
         };
+        // The emulator core prints warnings to stderr, which would land in the picture. If the
+        // log can't be created, they do.
+        let _ = redirect_stderr();
         execute!(
             io::stdout(),
             terminal::EnterAlternateScreen,
@@ -63,9 +73,11 @@ impl Terminal {
             EnableFocusChange,
         )?;
         // Graphics need the size in pixels, and don't survive tmux (it would need passthrough
-        // and placeholders), so don't even ask then.
+        // and placeholders), so don't even ask then. iTerm2 answers the query but draws the
+        // images too slowly for 60 fps (it lagged badly in testing), so it gets text too.
         let ask_graphics = renderer == Choice::Auto
             && std::env::var_os("TMUX").is_none()
+            && std::env::var_os("TERM_PROGRAM").is_none_or(|p| p != "iTerm.app")
             && Size::current().is_ok_and(|s| s.width > 0 && s.height > 0);
         // Raw mode is needed to read the answers.
         let replies = query(ask_graphics).unwrap_or_default();
@@ -122,6 +134,32 @@ fn restore() {
         terminal::LeaveAlternateScreen,
     );
     let _ = terminal::disable_raw_mode();
+    if let Some(stderr) = SAVED_STDERR.lock().ok().and_then(|mut s| s.take()) {
+        let _ = rustix::stdio::dup2_stderr(stderr);
+    }
+}
+
+/// Where stderr goes while the game runs. Per user, as the temp folder may be shared.
+fn log_path() -> PathBuf {
+    let uid = rustix::process::getuid().as_raw();
+    std::env::temp_dir().join(format!("gbrs-term-{uid}.log"))
+}
+
+/// The log file, if stderr went there during this run and something was written to it.
+pub fn messages_log() -> Option<PathBuf> {
+    let path = log_path();
+    let written = std::fs::metadata(&path).is_ok_and(|m| m.len() > 0);
+    (LOGGED.load(Ordering::SeqCst) && written).then_some(path)
+}
+
+/// Points stderr at a new, empty `log_path()` file, until `restore`.
+fn redirect_stderr() -> io::Result<()> {
+    let log = File::create(log_path())?;
+    let stderr = rustix::io::dup(io::stderr().as_fd())?;
+    rustix::stdio::dup2_stderr(&log)?;
+    *SAVED_STDERR.lock().unwrap() = Some(stderr);
+    LOGGED.store(true, Ordering::SeqCst);
+    Ok(())
 }
 
 /// Asks the terminal about kitty keyboard flags, and kitty graphics if `graphics`, and returns
