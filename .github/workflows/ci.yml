@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install SDL2 (needed to link the gbrs binary)
+      - name: Install SDL2 (needed to link the gbrs-sdl frontend)
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update -q && sudo apt-get install -y -q libsdl2-dev
@@ -60,7 +60,7 @@ jobs:
         run: cargo fmt --check
 
       - name: Unit tests and test-ROM suite
-        run: cargo test --release
+        run: cargo test --release --workspace
 
       - name: Upload final frames on failure
         if: failure()

@@ -13,12 +13,9 @@ use clap::Parser;
 use gbrs::joypad;
 use gbrs::Color;
 
-/// CPU frequency from pandocs: https://gbdev.io/pandocs/Specifications.html#dmg_clk
-const CYCLES_PER_SECOND: u32 = 4194304;
-const FPS: u32 = 60;
-const CYCLES_PER_FRAME: u32 = CYCLES_PER_SECOND / FPS;
-const NANOS_PER_FRAME: u64 = 1_000_000_000 / FPS as u64;
-const FRAME_DURATION: time::Duration = time::Duration::from_nanos(NANOS_PER_FRAME);
+/// Real hardware runs one frame of `CYCLES_PER_FRAME` cycles at 4194304 Hz (about 59.73 fps).
+const FRAME_DURATION: time::Duration =
+    time::Duration::from_nanos(gbrs::CYCLES_PER_FRAME as u64 * 1_000_000_000 / 4_194_304);
 use gbrs::mmu::Memory;
 
 /// A Game Boy emulator
@@ -233,12 +230,13 @@ fn execute_rom(
         emu.set_pressed_buttons(pressed_buttons);
 
         // Execute CPU cycles for one frame
-        let mut cycles_in_frame: u32 = 0;
-        while cycles_in_frame < CYCLES_PER_FRAME {
-            let cycles = emu.step();
-            cycles_in_frame += cycles as u32;
+        if print_logs {
+            // Step one instruction at a time and dump state after each.
+            let mut cycles_in_frame: u32 = 0;
+            while cycles_in_frame < gbrs::CYCLES_PER_FRAME {
+                let cycles = emu.step();
+                cycles_in_frame += cycles as u32;
 
-            if print_logs {
                 // dump cpu state
                 writeln!(lock, "CPU State:")?;
                 writeln!(lock,
@@ -252,6 +250,8 @@ fn execute_rom(
                 writeln!(lock, "  Window Enabled: {}", ppu.window_enabled)?;
                 writeln!(lock, "----------------------------------------")?;
             }
+        } else {
+            emu.run_frame();
         }
         frame_count = frame_count.wrapping_add(1);
 
