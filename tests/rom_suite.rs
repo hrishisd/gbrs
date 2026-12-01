@@ -125,35 +125,33 @@ fn panic_class(info: &panic::PanicHookInfo) -> String {
 /// Much more sensitive than the verdict or the final frame: it catches timing drift that
 /// flips no verdict.
 fn state_hash(emu: &Emulator, cycles: u64) -> u64 {
-    {
-        let mut h: u64 = 0xcbf29ce484222325;
-        let mut eat = |b: u8| {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        };
-        let r = &emu.cpu.regs;
-        for b in [r.a, r.f, r.b, r.c, r.d, r.e, r.h, r.l] {
-            eat(b);
-        }
-        r.sp.to_le_bytes()
-            .into_iter()
-            .chain(r.pc.to_le_bytes())
-            .for_each(&mut eat);
-        cycles.to_le_bytes().into_iter().for_each(&mut eat);
-        let m = &emu.cpu.mmu;
-        for range in [
-            0x8000..=0x9FFFu16,
-            0xC000..=0xDFFF,
-            0xFE00..=0xFE9F,
-            0xFF80..=0xFFFF,
-            0xFF0F..=0xFF0F,
-        ] {
-            for a in range {
-                eat(m.read_byte(a));
-            }
-        }
-        h
+    let mut h: u64 = 0xcbf29ce484222325;
+    let mut eat = |b: u8| {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    };
+    let r = &emu.cpu.regs;
+    for b in [r.a, r.f, r.b, r.c, r.d, r.e, r.h, r.l] {
+        eat(b);
     }
+    r.sp.to_le_bytes()
+        .into_iter()
+        .chain(r.pc.to_le_bytes())
+        .for_each(&mut eat);
+    cycles.to_le_bytes().into_iter().for_each(&mut eat);
+    let m = &emu.cpu.mmu;
+    for range in [
+        0x8000..=0x9FFFu16,
+        0xC000..=0xDFFF,
+        0xFE00..=0xFE9F,
+        0xFF80..=0xFFFF,
+        0xFF0F..=0xFF0F,
+    ] {
+        for a in range {
+            eat(m.read_byte(a));
+        }
+    }
+    h
 }
 
 /// FNV-1a over the 160x144 shade indices.
@@ -299,13 +297,13 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
         // The DMG boot ROM always runs first. The time budget starts at the cartridge entry.
         // It takes about 23.6M T-cycles; a cap turns a regression that hangs it into a TIMEOUT.
         // Steps are counted too, in case a regression makes `step` return 0 cycles.
-        let mut steps: u64 = 0;
+        let (mut boot_cycles, mut steps) = (0u64, 0u64);
         while emu.cpu.mmu.in_boot_rom {
             steps += 1;
-            if steps > BOOT_ROM_MAX_CYCLES {
+            if boot_cycles > BOOT_ROM_MAX_CYCLES || steps > BOOT_ROM_MAX_CYCLES {
                 return Err("boot ROM did not finish");
             }
-            emu.step();
+            boot_cycles += emu.step() as u64;
         }
         // Run a little past the stop condition so the final frame is presented.
         let mut stop_after: Option<u64> = None;
