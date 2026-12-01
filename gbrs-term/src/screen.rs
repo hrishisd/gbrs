@@ -1,9 +1,9 @@
-//! Where things go on the terminal: centring the game, and the text shown around it.
+//! Where things go on the terminal: centring the game, and the "too small" message.
 //! Pure functions of the terminal size, so they are tested without a terminal.
 
 use std::io::Write;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Layout {
     /// The game fits; its top-left corner goes at 0-based cell (`left`, `top`).
     Fits { left: u16, top: u16 },
@@ -37,14 +37,6 @@ pub fn too_small_message(size: (u16, u16), need: (u16, u16), out: &mut Vec<u8>) 
             let left = cols.saturating_sub(line.len() as u16) / 2;
             text_at(line, left, row, cols, out);
         }
-    }
-}
-
-/// Appends `text` on the bottom row if there is a row free below the game.
-pub fn status_line(text: &str, size: (u16, u16), need: (u16, u16), out: &mut Vec<u8>) {
-    let (cols, rows) = size;
-    if rows > need.1 {
-        text_at(text, 0, rows - 1, cols, out);
     }
 }
 
@@ -88,7 +80,6 @@ mod tests {
             for rows in 0..4 {
                 let mut out = Vec::new();
                 too_small_message((cols, rows), NEED, &mut out);
-                status_line("a hint that is quite long", (cols, rows), (0, 0), &mut out);
                 let text = String::from_utf8(out).unwrap();
                 // Each piece starts with a cursor move "ESC[row;colH" followed by plain text.
                 for piece in text.split('\x1b').skip(1) {
@@ -104,14 +95,5 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn status_line_only_when_there_is_a_spare_row() {
-        let mut out = Vec::new();
-        status_line("hint", (160, 72), NEED, &mut out);
-        assert!(out.is_empty());
-        status_line("hint", (160, 75), NEED, &mut out);
-        assert_eq!(out, b"\x1b[75;1Hhint");
     }
 }

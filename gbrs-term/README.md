@@ -28,9 +28,14 @@ Holding keys works best in terminals that support the
 [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/), which reports
 key releases: Ghostty, kitty, iTerm2, WezTerm (with `enable_kitty_keyboard = true`), foot,
 Alacritty. Other terminals, such as macOS Terminal.app or tmux, only report key presses and
-auto-repeats, so gbrs-term treats a key as held until its auto-repeat stops. That works, but a
-tap holds the button for about half a second, and holding two keys at once is unreliable
-because terminals only repeat the last key pressed. gbrs-term shows a hint when this happens.
+auto-repeats, so gbrs-term treats a key as held until its auto-repeat stops. That works, with
+caveats:
+- A tap holds the button for 0.7 s, to bridge the delay before auto-repeat starts (X11's
+  default is 660 ms).
+- Two quick taps of the same key within that time count as one long press.
+- Holding two keys at once is unreliable, because terminals only repeat the last key pressed.
+
+gbrs-term prints a hint about this on exit.
 
 ## Terminal size
 
@@ -44,6 +49,8 @@ terminal's font size, so you have to make it fit:
   `keybind = super+shift+g=set_font_size:9` (Cmd-0 resets it). Or open a dedicated window:
   `open -na Ghostty.app --args --font-size=9 --window-width=162 --window-height=74 -e gbrs-term game.gb`
 - To check the size, run `stty size` (prints rows, then columns).
+- iTerm2: turn off "Ambiguous characters are double-width" (Profiles > Text), or the picture
+  comes out twice as wide.
 
 ## How it works
 

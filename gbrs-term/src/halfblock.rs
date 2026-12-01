@@ -101,7 +101,10 @@ impl HalfBlock {
                 cursor = Some(col + 1);
             }
         }
-        self.drawn = Some(Box::new(*frame));
+        match &mut self.drawn {
+            Some(drawn) => **drawn = *frame,
+            None => self.drawn = Some(Box::new(*frame)),
+        }
     }
 
     /// Picks the glyph for a cell that needs the fewest colour changes from the current state.

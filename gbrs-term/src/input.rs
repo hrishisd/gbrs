@@ -7,8 +7,9 @@ use enumset::EnumSet;
 use gbrs::joypad::Button;
 
 /// Without key release events, a key counts as held this long after its first press.
-/// This bridges the operating system's delay before auto-repeat starts (often 400-600 ms).
-pub const FIRST_PRESS_HOLD: Duration = Duration::from_millis(500);
+/// This bridges the operating system's delay before auto-repeat starts (X11 defaults to
+/// 660 ms, macOS and Windows to less).
+pub const FIRST_PRESS_HOLD: Duration = Duration::from_millis(700);
 /// ...and this long after each auto-repeat. Repeats arrive every 30-100 ms, so a gap longer
 /// than this means the key was let go.
 pub const REPEAT_HOLD: Duration = Duration::from_millis(150);
@@ -136,9 +137,9 @@ mod tests {
     fn without_release_events_auto_repeat_keeps_a_key_held() {
         let t0 = Instant::now();
         let mut keys = HeldKeys::new(false);
-        // Press, then the OS starts repeating after 450 ms, every 50 ms, until 1000 ms.
+        // Press, then the OS starts repeating after 650 ms, every 50 ms, until 1000 ms.
         keys.key_event(Button::Up, Press, t0);
-        let mut t = t0 + ms(450);
+        let mut t = t0 + ms(650);
         while t <= t0 + ms(1000) {
             assert!(
                 keys.pressed(t).contains(Button::Up),

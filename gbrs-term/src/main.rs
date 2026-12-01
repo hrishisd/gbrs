@@ -17,15 +17,11 @@ use halfblock::HalfBlock;
 use input::{Action, HeldKeys};
 use render::{Frame, Palette, Renderer};
 use screen::Layout;
-use terminal::{Terminal, Writer};
+use terminal::{Terminal, Writer, BEGIN_FRAME, END_FRAME};
 
 /// Real hardware runs one frame of `CYCLES_PER_FRAME` cycles at 4194304 Hz (about 59.73 fps).
 const FRAME_DURATION: Duration =
     Duration::from_nanos(gbrs::CYCLES_PER_FRAME as u64 * 1_000_000_000 / 4_194_304);
-
-/// Synchronized output: the terminal shows everything between these two at once.
-const BEGIN_FRAME: &[u8] = b"\x1b[?2026h";
-const END_FRAME: &[u8] = b"\x1b[?2026l";
 
 const INPUT_HINT: &str = "This terminal doesn't report key releases, so input is approximate. \
                           Ghostty, kitty or iTerm2 work better.";
@@ -53,14 +49,14 @@ struct Cli {
 /// Counters for `--stats`.
 #[derive(Default)]
 struct Stats {
-    /// Time from the first frame until quitting.
+    /// Time from the first frame until quitting, including time paused.
     seconds: f64,
     emulated_frames: u64,
-    /// Frames skipped because the terminal was still busy with an earlier one.
+    /// Frames not drawn because the terminal was still busy with an earlier one.
     skipped_frames: u64,
-    bytes_written: u64,
-    /// Frames that changed the picture, so bytes were written.
+    /// Frames that changed the picture, and the bytes they took.
     frames_written: u64,
+    bytes_written: u64,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -84,14 +80,10 @@ fn main() -> anyhow::Result<()> {
     }
     if args.stats {
         eprintln!(
-            "Emulated {} frames in {:.1} s ({:.2} fps); {} not drawn because the terminal was \
-             busy; {} written: {} bytes ({:.0} bytes per written frame)",
-            stats.emulated_frames,
-            stats.seconds,
+            "{:.2} fps, {} of {} frames skipped, {:.0} bytes per written frame",
             stats.emulated_frames as f64 / stats.seconds,
             stats.skipped_frames,
-            stats.frames_written,
-            stats.bytes_written,
+            stats.emulated_frames,
             stats.bytes_written as f64 / stats.frames_written.max(1) as f64,
         );
     }
@@ -113,10 +105,8 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
     let mut next_frame = start;
     loop {
         // Handle input until it is time for the next frame.
-        while let Some(timeout) = next_frame.checked_duration_since(Instant::now()) {
-            if !event::poll(timeout)? {
-                continue;
-            }
+        // When running behind the timeout is zero, but pending input is still read.
+        while event::poll(next_frame.saturating_duration_since(Instant::now()))? {
             let now = Instant::now();
             match event::read()? {
                 Event::Key(key) => match input::action_for(&key) {
@@ -136,7 +126,6 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
                 },
                 // A key released while another window has focus never reports its release.
                 Event::FocusLost => keys.release_all(),
-                Event::FocusGained => repaint = true,
                 _ => {}
             }
         }
@@ -150,7 +139,8 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
         }
 
         // Emulation pauses while the game doesn't fit.
-        if let Layout::Fits { .. } = screen::layout(size, renderer.size_needed()) {
+        let layout = screen::layout(size, renderer.size_needed());
+        if let Layout::Fits { .. } = layout {
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
             emu.run_frame();
             stats.emulated_frames += 1;
@@ -160,15 +150,7 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
         match writer.idle_buffer()? {
             Some(mut buffer) => {
                 let frame = emu.resolve_display();
-                let input_hint = !terminal.has_release_events;
-                draw(
-                    &mut buffer,
-                    &mut renderer,
-                    &frame,
-                    size,
-                    repaint,
-                    input_hint,
-                );
+                draw(&mut buffer, &mut renderer, &frame, layout, size, repaint);
                 repaint = false;
                 if !buffer.is_empty() {
                     stats.frames_written += 1;
@@ -187,14 +169,14 @@ fn play(mut emu: gbrs::Emulator, mut renderer: Renderer) -> anyhow::Result<(Stat
 
 /// Appends to `out` everything that brings the terminal up to date with `frame`, as one
 /// synchronized update. Appends nothing if the screen is unchanged. `repaint` clears the screen
-/// and draws everything; `input_hint` then adds the input hint below the game, if there's room.
+/// and draws everything.
 fn draw(
     out: &mut Vec<u8>,
     renderer: &mut Renderer,
     frame: &Frame,
+    layout: Layout,
     size: (u16, u16),
     repaint: bool,
-    input_hint: bool,
 ) {
     let begin = out.len();
     out.extend_from_slice(BEGIN_FRAME);
@@ -204,15 +186,9 @@ fn draw(
         out.extend_from_slice(b"\x1b[0m\x1b[2J");
         renderer.invalidate();
     }
-    let need = renderer.size_needed();
-    match screen::layout(size, need) {
-        Layout::Fits { left, top } => {
-            if repaint && input_hint {
-                screen::status_line(INPUT_HINT, size, need, out);
-            }
-            renderer.draw(frame, left, top, out);
-        }
-        Layout::TooSmall if repaint => screen::too_small_message(size, need, out),
+    match layout {
+        Layout::Fits { left, top } => renderer.draw(frame, left, top, out),
+        Layout::TooSmall if repaint => screen::too_small_message(size, renderer.size_needed(), out),
         Layout::TooSmall => {}
     }
     if out.len() == start {

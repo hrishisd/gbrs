@@ -11,6 +11,10 @@ use crossterm::event::{
 };
 use crossterm::{cursor, execute, style, terminal};
 
+/// Synchronized output: the terminal shows everything between these two at once.
+pub const BEGIN_FRAME: &[u8] = b"\x1b[?2026h";
+pub const END_FRAME: &[u8] = b"\x1b[?2026l";
+
 /// True while the terminal is set up for the game and needs restoring.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 /// True while we have kitty keyboard flags pushed.
@@ -71,6 +75,8 @@ fn restore() {
         return;
     }
     // Nothing useful can be done if these fail, so errors are ignored.
+    // End a synchronized update in case a panic interrupted one.
+    let _ = out.write_all(END_FRAME);
     if KEYBOARD_FLAGS_PUSHED.swap(false, Ordering::SeqCst) {
         let _ = execute!(out, PopKeyboardEnhancementFlags);
     }
