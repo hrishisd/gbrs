@@ -16,4 +16,4 @@ enumset = "1"
 anyhow = "1.0.93"
 base64 = "0.22"
 png = "0.17"
-rustix = { version = "1", features = ["event"] }
+rustix = { version = "1", features = ["event", "stdio", "termios"] }

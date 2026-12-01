@@ -1,10 +1,12 @@
 # gbrs-term
 
-Play Game Boy games in a terminal. Terminals that support the
-[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/) (kitty and
-Ghostty) show the screen as a sharp picture filling the window. Other terminals, and anything
-inside tmux, get text: each character cell shows two pixels with the half-block characters
-`▀ ▄ █`, so the full 160x144 screen needs **160 columns x 72 rows**.
+Play Game Boy games in a terminal. In kitty and Ghostty (the terminals graphics are tested
+in), the screen is a sharp picture filling the window, drawn with the
+[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/). Other terminals
+that say they support the protocol get the picture too, and may work; if one looks wrong, use
+`--renderer text`. All other terminals, and anything inside tmux, get text: each character
+cell shows two pixels with the half-block characters `▀ ▄ █`, so the full 160x144 screen needs
+**160 columns x 72 rows**.
 
 ```sh
 cargo run --release -p gbrs-term -- path/to/game.gb

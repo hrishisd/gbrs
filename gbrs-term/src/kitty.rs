@@ -79,7 +79,7 @@ pub struct Kitty {
     /// The PNG palette: RGB for each shade.
     palette: Vec<u8>,
     /// The frame and placement the terminal shows, or `None` if the next draw must send it.
-    drawn: Option<(Box<Frame>, Placement)>,
+    drawn: Option<Box<(Frame, Placement)>>,
     /// Scaled pixels, 4 per byte, reused between frames.
     pixels: Vec<u8>,
 }
@@ -101,10 +101,8 @@ impl Kitty {
     /// Appends the bytes that show `frame` at `place`, unless the terminal already shows it.
     /// The caller must send everything appended to the terminal.
     pub fn draw(&mut self, frame: &Frame, place: Placement, out: &mut Vec<u8>) {
-        if let Some((drawn, drawn_place)) = &self.drawn {
-            if **drawn == *frame && *drawn_place == place {
-                return;
-            }
+        if self.drawn.as_deref() == Some(&(*frame, place)) {
+            return;
         }
         scale(
             frame,
@@ -119,10 +117,7 @@ impl Kitty {
         write!(out, "\x1b[{};{}H", place.row + 1, place.col + 1).unwrap();
         let keys = format!("a=T,f=100,t=d,i=1,p=1,q=2,C=1,X={},Y={}", place.x, place.y);
         command(&keys, &png, out);
-        match &mut self.drawn {
-            Some((drawn, drawn_place)) => (**drawn, *drawn_place) = (*frame, place),
-            None => self.drawn = Some((Box::new(*frame), place)),
-        }
+        self.drawn = Some(Box::new((*frame, place)));
     }
 }
 

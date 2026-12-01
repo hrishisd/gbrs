@@ -1,7 +1,7 @@
 //! Terminal setup and teardown, and the thread that writes frames to the terminal.
 
-use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
+use std::os::fd::BorrowedFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
@@ -32,6 +32,8 @@ static GRAPHICS: AtomicBool = AtomicBool::new(false);
 /// How long to wait for the terminal to answer `query`. Every terminal answers within
 /// milliseconds; this only matters for one that never answers.
 const QUERY_TIMEOUT: Duration = Duration::from_secs(1);
+/// After a timeout, input that is this far apart counts as the end of a late answer.
+const DRAIN_TIME: Duration = Duration::from_millis(50);
 
 /// Restores the terminal when dropped, including when unwinding from a panic.
 pub struct Terminal {
@@ -126,29 +128,44 @@ fn restore() {
 /// the raw answers. The query ends with DA1 (primary device attributes), which every terminal
 /// answers, and answers in order: once its answer is in, so are any others.
 fn query(graphics: bool) -> io::Result<Vec<u8>> {
-    let mut tty = File::options().read(true).write(true).open("/dev/tty")?;
+    // Read the answers from stdin, where crossterm reads keys later. Not from /dev/tty: on
+    // macOS, poll() doesn't work on /dev/tty, so the timeout would never fire.
+    let stdin = rustix::stdio::stdin();
+    if !rustix::termios::isatty(stdin) {
+        return Ok(Vec::new());
+    }
     let mut query = Vec::new();
     if graphics {
         query.extend_from_slice(kitty::QUERY);
     }
     query.extend_from_slice(b"\x1b[?u\x1b[c");
-    tty.write_all(&query)?;
+    let mut out = io::stdout();
+    out.write_all(&query)?;
+    out.flush()?;
     let deadline = Instant::now() + QUERY_TIMEOUT;
     let mut replies = Vec::new();
     while !private_csi_finals(&replies).any(|end| end == b'c') {
         let left = deadline.saturating_duration_since(Instant::now());
-        let mut fds = [PollFd::new(&tty, PollFlags::IN)];
-        if left.is_zero() || poll(&mut fds, Some(&left.try_into().unwrap()))? == 0 {
+        if !read_input(stdin, left, &mut replies)? {
+            // No answer in time. Read whatever arrives until input pauses, so a late answer
+            // isn't taken for key presses (its ESC alone would quit).
+            while read_input(stdin, DRAIN_TIME, &mut replies)? {}
             break;
         }
-        let mut buf = [0; 1024];
-        let n = tty.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        replies.extend_from_slice(&buf[..n]);
     }
     Ok(replies)
+}
+
+/// Waits up to `timeout` for input on `fd` and appends it to `out`. Returns false if none came.
+fn read_input(fd: BorrowedFd, timeout: Duration, out: &mut Vec<u8>) -> io::Result<bool> {
+    let mut fds = [PollFd::new(&fd, PollFlags::IN)];
+    if poll(&mut fds, Some(&timeout.try_into().unwrap()))? == 0 {
+        return Ok(false);
+    }
+    let mut buf = [0; 1024];
+    let n = rustix::io::read(fd, &mut buf)?;
+    out.extend_from_slice(&buf[..n]);
+    Ok(n > 0)
 }
 
 /// Whether `replies` has an answer to the kitty keyboard flags query: `CSI ? flags u`.

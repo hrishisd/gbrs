@@ -97,6 +97,10 @@ impl Renderer {
                 ),
                 "Enlarge the window or make the font smaller",
             ),
+            Renderer::Kitty(_) if size.width == 0 || size.height == 0 => (
+                "This terminal doesn't report its size in pixels".to_string(),
+                "Run gbrs-term with --renderer text",
+            ),
             Renderer::Kitty(_) => (
                 format!(
                     "Needs 160x144 pixels, currently {}x{}",
