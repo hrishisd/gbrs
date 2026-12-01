@@ -33,6 +33,8 @@ static KEYBOARD_FLAGS_PUSHED: AtomicBool = AtomicBool::new(false);
 static GRAPHICS: AtomicBool = AtomicBool::new(false);
 /// The real stderr, while stderr goes to the log file.
 static SAVED_STDERR: Mutex<Option<OwnedFd>> = Mutex::new(None);
+/// True once stderr went to the log file.
+static LOGGED: AtomicBool = AtomicBool::new(false);
 
 /// How long to wait for the terminal to answer `query`. Every terminal answers within
 /// milliseconds; this only matters for one that never answers.
@@ -135,9 +137,17 @@ fn restore() {
     }
 }
 
-/// Where stderr goes while the game runs.
-pub fn log_path() -> PathBuf {
-    std::env::temp_dir().join("gbrs-term.log")
+/// Where stderr goes while the game runs. Per user, as the temp folder may be shared.
+fn log_path() -> PathBuf {
+    let uid = rustix::process::getuid().as_raw();
+    std::env::temp_dir().join(format!("gbrs-term-{uid}.log"))
+}
+
+/// The log file, if stderr went there during this run and something was written to it.
+pub fn messages_log() -> Option<PathBuf> {
+    let path = log_path();
+    let written = std::fs::metadata(&path).is_ok_and(|m| m.len() > 0);
+    (LOGGED.load(Ordering::SeqCst) && written).then_some(path)
 }
 
 /// Points stderr at a new, empty `log_path()` file, until `restore`.
@@ -146,6 +156,7 @@ fn redirect_stderr() -> io::Result<()> {
     let stderr = rustix::io::dup(io::stderr().as_fd())?;
     rustix::stdio::dup2_stderr(&log)?;
     *SAVED_STDERR.lock().unwrap() = Some(stderr);
+    LOGGED.store(true, Ordering::SeqCst);
     Ok(())
 }
 

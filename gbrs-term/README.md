@@ -76,7 +76,7 @@ macOS Terminal.app, it uses the nearest of the 256 standard colours, which are a
   frame; then the frame is skipped, so a slow terminal never slows the game down.
 - `terminal.rs`: sets up the terminal (raw mode, alternate screen, no cursor, no line wrap,
   key release reporting) and restores it on exit, on errors and on panics. Meanwhile stderr,
-  where the emulator prints warnings, goes to `gbrs-term.log` in the temp folder, so they
+  where the emulator prints warnings, goes to `gbrs-term-<uid>.log` in the temp folder, so they
   don't land in the picture; gbrs-term says on exit if there were any. At startup it asks
   the terminal, in one round trip, whether it reports key releases and supports kitty
   graphics. Frames are written by a separate thread, one `write` per frame, wrapped in

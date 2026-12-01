@@ -80,13 +80,13 @@ fn main() -> anyhow::Result<()> {
     };
 
     // `play` restores the terminal before returning, so we can print afterwards.
-    let (stats, has_release_events) = play(emu, args.renderer, args.palette)?;
+    let result = play(emu, args.renderer, args.palette);
+    if let Some(log) = terminal::messages_log() {
+        eprintln!("Emulator messages are in {}", log.display());
+    }
+    let (stats, has_release_events) = result?;
     if !has_release_events {
         eprintln!("{INPUT_HINT}");
-    }
-    let log = terminal::log_path();
-    if std::fs::metadata(&log).is_ok_and(|m| m.len() > 0) {
-        eprintln!("Emulator messages are in {}", log.display());
     }
     if args.stats {
         eprintln!(
@@ -138,11 +138,10 @@ fn play(
                         return Ok((stats, terminal.has_release_events));
                     }
                     Some(Action::SaveState) if key.kind == KeyEventKind::Press => {
-                        // The core prints to stderr, which lands on our screen: repaint it.
+                        // Messages go to the log file, not the screen.
                         if let Err(e) = emu.dump_save_state() {
                             eprintln!("Failed to create save state: {e}");
                         }
-                        repaint = true;
                     }
                     _ => {}
                 },

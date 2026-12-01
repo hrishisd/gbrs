@@ -51,9 +51,12 @@ impl HalfBlock {
     /// `truecolor`: send 24-bit colours, else the nearest xterm 256 colours.
     pub fn new(palette: [Rgb; 4], truecolor: bool) -> Self {
         let params = |kind: u8| {
-            palette.map(|(r, g, b)| match truecolor {
-                true => format!("{kind};2;{r};{g};{b}"),
-                false => format!("{kind};5;{}", nearest_256((r, g, b))),
+            palette.map(|(r, g, b)| {
+                if truecolor {
+                    format!("{kind};2;{r};{g};{b}")
+                } else {
+                    format!("{kind};5;{}", nearest_256((r, g, b)))
+                }
             })
         };
         HalfBlock {
