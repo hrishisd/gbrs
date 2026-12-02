@@ -1005,6 +1005,7 @@ pub struct TileLine {
 impl TileLine {
     /// The colour id of pixel `idx`, 0 being the left-most and 7 the right-most.
     pub fn color_id(self, idx: u8) -> ColorId {
+        debug_assert!(idx < 8);
         let bit_idx = 7 - idx;
         match (self.msbs.bit(bit_idx), self.lsbs.bit(bit_idx)) {
             (false, false) => ColorId::Id0,
