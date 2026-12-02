@@ -26,6 +26,9 @@ use terminal::{Terminal, Writer, BEGIN_FRAME, END_FRAME};
 const FRAME_DURATION: Duration =
     Duration::from_nanos(gbrs::CYCLES_PER_FRAME as u64 * 1_000_000_000 / 4_194_304);
 
+/// Frames emulated per frame time in fast forward. Faster than 10x is hard to control.
+const FAST_FORWARD_SPEED: u32 = 10;
+
 const INPUT_HINT: &str = "This terminal doesn't report key releases, so input is approximate. \
                           Ghostty, kitty or iTerm2 work better.";
 
@@ -177,13 +180,14 @@ fn play(
         let fits = renderer.fits(size);
         if fits {
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
-            // Fast forward: emulate as many frames as fit in half a frame time, and draw the
-            // last. The other half is left for input and drawing.
+            // Fast forward: emulate several frames and draw the last. Stop early after half a
+            // frame time, to leave the other half for input and drawing on a slow computer.
+            let frames = if fast_forward { FAST_FORWARD_SPEED } else { 1 };
             let deadline = Instant::now() + FRAME_DURATION / 2;
-            loop {
+            for _ in 0..frames {
                 emu.run_frame();
                 stats.emulated_frames += 1;
-                if !fast_forward || Instant::now() >= deadline {
+                if Instant::now() >= deadline {
                     break;
                 }
             }

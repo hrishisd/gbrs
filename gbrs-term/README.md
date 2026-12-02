@@ -28,7 +28,7 @@ choose graphics or text (default auto: graphics if the terminal supports them).
 | Enter | Start |
 | Backspace | Select |
 | S | Save state (next to the ROM, like the SDL frontend) |
-| F | Fast forward on/off: tap, don't hold (about 30x or more, depending on the computer) |
+| F | Fast forward (10x) on/off: tap, don't hold |
 | Esc or Ctrl-C | Quit |
 
 While fast forward is on, even a short tap holds a button for many game frames, so turn it
