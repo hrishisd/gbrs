@@ -26,6 +26,9 @@ use terminal::{Terminal, Writer, BEGIN_FRAME, END_FRAME};
 const FRAME_DURATION: Duration =
     Duration::from_nanos(gbrs::CYCLES_PER_FRAME as u64 * 1_000_000_000 / 4_194_304);
 
+/// Frames emulated per frame time in fast forward. Faster than 10x is hard to control.
+const FAST_FORWARD_SPEED: u32 = 10;
+
 const INPUT_HINT: &str = "This terminal doesn't report key releases, so input is approximate. \
                           Ghostty, kitty or iTerm2 work better.";
 
@@ -59,7 +62,11 @@ struct Stats {
     /// Time from the first frame until quitting, including time paused.
     seconds: f64,
     emulated_frames: u64,
-    /// Frames not drawn because the terminal was still busy with an earlier one.
+    /// Frame times spent paused because the game didn't fit, e.g. while resizing the window.
+    paused_frames: u64,
+    /// Turns of the main loop: one per frame time, each drawing at most one frame.
+    ticks: u64,
+    /// Ticks that drew nothing because the terminal was still busy with an earlier frame.
     skipped_frames: u64,
     /// Frames that changed the picture, and the bytes they took.
     frames_written: u64,
@@ -89,11 +96,15 @@ fn main() -> anyhow::Result<()> {
         eprintln!("{INPUT_HINT}");
     }
     if args.stats {
+        // While paused the loop runs once per frame time, so this leaves the time running.
+        let paused = stats.paused_frames as f64 * FRAME_DURATION.as_secs_f64();
         eprintln!(
-            "{:.2} fps, {} of {} frames skipped, {:.0} bytes per written frame",
-            stats.emulated_frames as f64 / stats.seconds,
+            "{:.2} fps ({:.1} s paused not counted), {} of {} frames skipped, {:.0} bytes per \
+             written frame",
+            stats.emulated_frames as f64 / (stats.seconds - paused).max(0.001),
+            paused,
             stats.skipped_frames,
-            stats.emulated_frames,
+            stats.ticks,
             stats.bytes_written as f64 / stats.frames_written.max(1) as f64,
         );
     }
@@ -123,6 +134,7 @@ fn play(
     let mut stats = Stats::default();
     let mut last_size = None;
     let mut repaint = true;
+    let mut fast_forward = false;
     let start = Instant::now();
     let mut next_frame = start;
     loop {
@@ -136,6 +148,9 @@ fn play(
                     Some(Action::Quit) if key.kind == KeyEventKind::Press => {
                         stats.seconds = start.elapsed().as_secs_f64();
                         return Ok((stats, terminal.has_release_events));
+                    }
+                    Some(Action::FastForward) if key.kind == KeyEventKind::Press => {
+                        fast_forward = !fast_forward;
                     }
                     Some(Action::SaveState) if key.kind == KeyEventKind::Press => {
                         // Messages go to the log file, not the screen.
@@ -151,6 +166,8 @@ fn play(
             }
         }
 
+        stats.ticks += 1;
+
         // Any resize means a full clear and repaint. Checking every frame is one cheap
         // ioctl, and catches resizes however they happen.
         let size = Size::current()?;
@@ -163,8 +180,19 @@ fn play(
         let fits = renderer.fits(size);
         if fits {
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
-            emu.run_frame();
-            stats.emulated_frames += 1;
+            // Fast forward: emulate several frames and draw the last. Stop early after half a
+            // frame time, to leave the other half for input and drawing on a slow computer.
+            let frames = if fast_forward { FAST_FORWARD_SPEED } else { 1 };
+            let deadline = Instant::now() + FRAME_DURATION / 2;
+            for _ in 0..frames {
+                emu.run_frame();
+                stats.emulated_frames += 1;
+                if Instant::now() >= deadline {
+                    break;
+                }
+            }
+        } else {
+            stats.paused_frames += 1;
         }
 
         // Draw, unless the terminal is still busy with the previous frame.

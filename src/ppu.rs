@@ -327,7 +327,7 @@ impl Ppu {
                         }
                         BgAndWindowTileDataArea::X8000 => vram_tiles.get_tile_from_0x8000(tile_idx),
                     };
-                    tile.lines[bg_row as usize % 8].color_ids()[bg_col as usize % 8]
+                    tile.lines[bg_row as usize % 8].color_id(bg_col % 8)
                 };
                 result.set_pixel(lcd_col, bg_and_window_palette.lookup(pixel_color_id));
                 bg_line_color_ids[lcd_col as usize] = pixel_color_id;
@@ -360,7 +360,7 @@ impl Ppu {
                                 vram_tiles.get_tile_from_0x8000(tile_idx)
                             }
                         };
-                        tile.lines[window_row % 8].color_ids()[window_col % 8]
+                        tile.lines[window_row % 8].color_id(window_col as u8 % 8)
                     };
                     result.set_pixel(lcd_col, bg_and_window_palette.lookup(pixel_color_id));
                     bg_line_color_ids[lcd_col as usize] = pixel_color_id
@@ -1003,18 +1003,21 @@ pub struct TileLine {
 }
 
 impl TileLine {
+    /// The colour id of pixel `idx`, 0 being the left-most and 7 the right-most.
+    pub fn color_id(self, idx: u8) -> ColorId {
+        debug_assert!(idx < 8);
+        let bit_idx = 7 - idx;
+        match (self.msbs.bit(bit_idx), self.lsbs.bit(bit_idx)) {
+            (false, false) => ColorId::Id0,
+            (false, true) => ColorId::Id1,
+            (true, false) => ColorId::Id2,
+            (true, true) => ColorId::Id3,
+        }
+    }
+
     /// idx 0 represents the left-most pixel, idx 7 is the right-most pixel
     pub fn color_ids(self) -> [ColorId; 8] {
-        let mut result = [ColorId::Id0; 8];
-        for bit_idx in 0..=7 {
-            result[7 - bit_idx as usize] = match (self.msbs.bit(bit_idx), self.lsbs.bit(bit_idx)) {
-                (false, false) => ColorId::Id0,
-                (false, true) => ColorId::Id1,
-                (true, false) => ColorId::Id2,
-                (true, true) => ColorId::Id3,
-            }
-        }
-        result
+        std::array::from_fn(|idx| self.color_id(idx as u8))
     }
 
     /// idx 0 in the array represents the left-most pixel, idx 7 is the right-most pixel

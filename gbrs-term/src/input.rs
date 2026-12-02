@@ -18,6 +18,7 @@ pub const REPEAT_HOLD: Duration = Duration::from_millis(150);
 pub enum Action {
     Button(Button),
     SaveState,
+    FastForward,
     Quit,
 }
 
@@ -33,6 +34,7 @@ pub fn action_for(key: &KeyEvent) -> Option<Action> {
         KeyCode::Enter => Action::Button(Button::Start),
         KeyCode::Backspace => Action::Button(Button::Select),
         KeyCode::Char('s' | 'S') => Action::SaveState,
+        KeyCode::Char('f' | 'F') => Action::FastForward,
         KeyCode::Esc => Action::Quit,
         _ => return None,
     };
@@ -106,6 +108,7 @@ mod tests {
         );
         assert_eq!(key(KeyCode::Left), Some(Action::Button(Button::Left)));
         assert_eq!(key(KeyCode::Esc), Some(Action::Quit));
+        assert_eq!(key(KeyCode::Char('f')), Some(Action::FastForward));
         assert_eq!(key(KeyCode::Char('c')), None);
         let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
         assert_eq!(action_for(&ctrl_c), Some(Action::Quit));
