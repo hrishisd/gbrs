@@ -82,7 +82,7 @@ impl Emulator {
             chrono::Local::now().format("%Y-%m-%d-%H:%M:%S")
         );
         let save_file_path = self.save_dir.join(&file_name);
-        eprintln!("Saving to {}", &file_name);
+        eprintln!("Saving to {file_name}");
         let bytes = rmp_serde::to_vec(self)
             .context("Failed to serialize emulator state with message pack protocol")?;
         let compressed_bytes = zstd::encode_all(std::io::Cursor::new(&bytes), 0)
@@ -132,5 +132,40 @@ impl Emulator {
 
     pub fn ppu_mode(&self) -> ppu::Mode {
         self.cpu.mmu.ppu.mode
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    /// Save a state to disk, load it, and check that the loaded copy stays identical to the
+    /// original as both keep running.
+    #[test]
+    fn save_state_round_trip() {
+        let rom = include_bytes!("../roms/dmg-acid2.gb");
+        let dir = std::env::temp_dir().join(format!("gbrs-save-state-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut original = Emulator::for_rom(rom, &dir.join("game.gb"));
+        for _ in 0..60 {
+            original.run_frame();
+        }
+        original.dump_save_state().unwrap();
+        let save_path = std::fs::read_dir(dir.join("game"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let mut loaded =
+            Emulator::load_save_state(rom, &save_path, &std::fs::read(&save_path).unwrap())
+                .unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        for _ in 0..60 {
+            original.run_frame();
+            loaded.run_frame();
+        }
+        assert!(original.resolve_display() == loaded.resolve_display());
+        assert!(rmp_serde::to_vec(&original).unwrap() == rmp_serde::to_vec(&loaded).unwrap());
     }
 }

@@ -256,9 +256,9 @@ fn execute_rom(
         frame_count = frame_count.wrapping_add(1);
 
         let should_render = if fast_mode {
-            frame_count % 5 == 0
+            frame_count.is_multiple_of(5)
         } else if !sleep_enabled {
-            frame_count % 10 == 0
+            frame_count.is_multiple_of(10)
         } else {
             true
         };

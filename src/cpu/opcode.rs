@@ -1118,7 +1118,7 @@ impl<M: Memory> Cpu<M> {
 #[cfg(test)]
 mod tests {
     use proptest::{prop_assert_eq, proptest};
-    const FAKE_ROM: [u8; 0x8000] = [0; 0x8000];
+    static FAKE_ROM: [u8; 0x8000] = [0; 0x8000];
 
     use crate::{
         cpu::{
