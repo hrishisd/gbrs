@@ -96,7 +96,7 @@ impl<Mem: Memory> Cpu<Mem> {
             let opcode = self.mmu.read_byte(self.regs.pc);
             self.regs.pc = self.regs.pc.wrapping_add(1);
             let t_cycles = self.execute(opcode);
-            assert!(t_cycles % 4 == 0 && t_cycles <= 24, "Unexpected number of t-cycles during execution of opcode {opcode:x} execution: {t_cycles}");
+            assert!(t_cycles.is_multiple_of(4) && t_cycles <= 24, "Unexpected number of t-cycles during execution of opcode {opcode:x} execution: {t_cycles}");
             self.log_state();
             self.mmu.step(t_cycles);
 
@@ -703,14 +703,18 @@ mod test {
         path::{self},
     };
 
-    #[ignore]
+    /// The built-in boot ROM must hand over to the cartridge at $0100.
     #[test]
     fn run_boot_rom() {
-        let boot_rom = include_bytes!("../roms/dmg_boot.bin");
-        let mut cpu = Cpu::new(Mmu::new(boot_rom), false);
-        while cpu.regs.pc != 0x100 {
+        let rom = include_bytes!("../roms/dmg-acid2.gb");
+        let mut cpu = Cpu::new(Mmu::new(rom), false);
+        for _ in 0..10_000_000 {
+            if cpu.regs.pc == 0x100 {
+                return;
+            }
             cpu.step();
         }
+        panic!("boot ROM did not reach $0100");
     }
 
     #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -133,7 +133,7 @@ impl Ppu {
                     &block.as_slice()[idx.tile_idx]
                 };
                 let line = tile.lines[idx.line_idx];
-                if idx.byte_idx % 2 == 0 {
+                if idx.byte_idx.is_multiple_of(2) {
                     line.lsbs
                 } else {
                     line.msbs
@@ -167,7 +167,7 @@ impl Ppu {
                     &mut block.as_mut_slice()[idx.tile_idx]
                 };
                 let line = &mut tile.lines[idx.line_idx];
-                if idx.byte_idx % 2 == 0 {
+                if idx.byte_idx.is_multiple_of(2) {
                     line.lsbs = byte;
                 } else {
                     line.msbs = byte;
@@ -635,10 +635,8 @@ impl Ppu {
             grid[y][168] = Color::Black;
         }
         // draw horizontal lines of lcd
-        for x in 8..=168 {
-            grid[16][x] = Color::Black;
-            grid[160][x] = Color::Black;
-        }
+        grid[16][8..=168].fill(Color::Black);
+        grid[160][8..=168].fill(Color::Black);
         grid
     }
 }
@@ -743,7 +741,7 @@ impl TileByteIdx {
                 // z3..z0 used to get idx of byte within tile
                 let block_idx = ((addr & 0b1_1000_0000_0000) >> 11) as usize;
                 assert!(
-                    matches!(block_idx, 0 | 1 | 2),
+                    matches!(block_idx, 0..=2),
                     "BUG: Invalid tile block ID {block_idx}"
                 );
                 let tile_idx = (addr as usize >> 4) % 128;

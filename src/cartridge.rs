@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime};
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
 
 #[typetag::serde(tag = "cartridge")]
@@ -16,28 +16,17 @@ pub trait Cartridge {
 /// Optionally up to 8 KiB of RAM could be connected at $A000-BFFF.
 #[derive(Serialize, Deserialize)]
 pub struct NoMbc {
-    #[serde(
-        serialize_with = "skip_serializing_rom",
-        deserialize_with = "create_default_rom"
-    )]
+    // The ROM is not part of a save state; `Emulator::load_save_state` restores it with `set_rom`.
+    #[serde(skip, default = "empty_rom")]
     rom: [u8; 0x8000],
     #[serde(with = "BigArray")]
     ext_ram: [u8; 0x2000],
 }
 
-fn skip_serializing_rom<S>(_: &[u8; 0x8000], s: S) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-{
-    s.serialize_none()
+fn empty_rom() -> [u8; 0x8000] {
+    [0; 0x8000]
 }
 
-fn create_default_rom<'de, D>(_: D) -> Result<[u8; 0x8000], D::Error>
-where
-    D: Deserializer<'de>,
-{
-    Ok([0; 0x8000])
-}
 impl NoMbc {
     pub fn from_game_rom(rom: &[u8]) -> Self {
         assert!(
@@ -75,7 +64,7 @@ impl Cartridge for NoMbc {
         assert_eq!(
             rom.len(),
             self.rom.len(),
-            "incorrect ROM length for MBC 1. Expected {}, got {}",
+            "incorrect ROM length for a cartridge with no MBC. Expected {}, got {}",
             self.rom.len(),
             rom.len()
         );
