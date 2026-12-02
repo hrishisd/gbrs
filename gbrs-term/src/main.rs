@@ -59,6 +59,8 @@ struct Stats {
     /// Time from the first frame until quitting, including time paused.
     seconds: f64,
     emulated_frames: u64,
+    /// Frame times spent paused because the game didn't fit, e.g. while resizing the window.
+    paused_frames: u64,
     /// Frames not drawn because the terminal was still busy with an earlier one.
     skipped_frames: u64,
     /// Frames that changed the picture, and the bytes they took.
@@ -89,9 +91,13 @@ fn main() -> anyhow::Result<()> {
         eprintln!("{INPUT_HINT}");
     }
     if args.stats {
+        // While paused the loop runs once per frame time, so this leaves the time running.
+        let paused = stats.paused_frames as f64 * FRAME_DURATION.as_secs_f64();
         eprintln!(
-            "{:.2} fps, {} of {} frames skipped, {:.0} bytes per written frame",
-            stats.emulated_frames as f64 / stats.seconds,
+            "{:.2} fps ({:.1} s paused not counted), {} of {} frames skipped, {:.0} bytes per \
+             written frame",
+            stats.emulated_frames as f64 / (stats.seconds - paused).max(0.001),
+            paused,
             stats.skipped_frames,
             stats.emulated_frames,
             stats.bytes_written as f64 / stats.frames_written.max(1) as f64,
@@ -165,6 +171,8 @@ fn play(
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
             emu.run_frame();
             stats.emulated_frames += 1;
+        } else {
+            stats.paused_frames += 1;
         }
 
         // Draw, unless the terminal is still busy with the previous frame.
