@@ -64,7 +64,7 @@ impl Cartridge for NoMbc {
         assert_eq!(
             rom.len(),
             self.rom.len(),
-            "incorrect ROM length for MBC 1. Expected {}, got {}",
+            "incorrect ROM length for a cartridge with no MBC. Expected {}, got {}",
             self.rom.len(),
             rom.len()
         );
