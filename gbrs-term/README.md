@@ -28,6 +28,7 @@ choose graphics or text (default auto: graphics if the terminal supports them).
 | Enter | Start |
 | Backspace | Select |
 | S | Save state (next to the ROM, like the SDL frontend) |
+| F | Fast forward on/off (as fast as the computer allows) |
 | Esc or Ctrl-C | Quit |
 
 Holding keys works best in terminals that support the

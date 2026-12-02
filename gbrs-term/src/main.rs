@@ -129,6 +129,7 @@ fn play(
     let mut stats = Stats::default();
     let mut last_size = None;
     let mut repaint = true;
+    let mut fast_forward = false;
     let start = Instant::now();
     let mut next_frame = start;
     loop {
@@ -142,6 +143,9 @@ fn play(
                     Some(Action::Quit) if key.kind == KeyEventKind::Press => {
                         stats.seconds = start.elapsed().as_secs_f64();
                         return Ok((stats, terminal.has_release_events));
+                    }
+                    Some(Action::FastForward) if key.kind == KeyEventKind::Press => {
+                        fast_forward = !fast_forward;
                     }
                     Some(Action::SaveState) if key.kind == KeyEventKind::Press => {
                         // Messages go to the log file, not the screen.
@@ -169,8 +173,16 @@ fn play(
         let fits = renderer.fits(size);
         if fits {
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
-            emu.run_frame();
-            stats.emulated_frames += 1;
+            // Fast forward: emulate as many frames as fit in half a frame time, and draw the
+            // last. The other half is left for input and drawing.
+            let deadline = Instant::now() + FRAME_DURATION / 2;
+            loop {
+                emu.run_frame();
+                stats.emulated_frames += 1;
+                if !fast_forward || Instant::now() >= deadline {
+                    break;
+                }
+            }
         } else {
             stats.paused_frames += 1;
         }

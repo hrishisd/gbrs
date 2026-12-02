@@ -21,8 +21,8 @@ cargo run --release -p gbrs-sdl -- roms/dmg-acid2.gb
 ```
 
 Keys: arrow keys = D-pad, X = A, Z = B, Enter = Start, Backspace = Select (Right Shift in the
-SDL frontend), S = save state. Esc or Ctrl-C quits the terminal frontend; close the window to quit
-the SDL one.
+SDL frontend), S = save state. In the terminal frontend, F turns fast forward on and off, and
+Esc or Ctrl-C quits; close the window to quit the SDL one.
 
 ## Layout
 
