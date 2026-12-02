@@ -61,7 +61,9 @@ struct Stats {
     emulated_frames: u64,
     /// Frame times spent paused because the game didn't fit, e.g. while resizing the window.
     paused_frames: u64,
-    /// Frames not drawn because the terminal was still busy with an earlier one.
+    /// Turns of the main loop: one per frame time, each drawing at most one frame.
+    ticks: u64,
+    /// Ticks that drew nothing because the terminal was still busy with an earlier frame.
     skipped_frames: u64,
     /// Frames that changed the picture, and the bytes they took.
     frames_written: u64,
@@ -99,7 +101,7 @@ fn main() -> anyhow::Result<()> {
             stats.emulated_frames as f64 / (stats.seconds - paused).max(0.001),
             paused,
             stats.skipped_frames,
-            stats.emulated_frames,
+            stats.ticks,
             stats.bytes_written as f64 / stats.frames_written.max(1) as f64,
         );
     }
@@ -160,6 +162,8 @@ fn play(
                 _ => {}
             }
         }
+
+        stats.ticks += 1;
 
         // Any resize means a full clear and repaint. Checking every frame is one cheap
         // ioctl, and catches resizes however they happen.
