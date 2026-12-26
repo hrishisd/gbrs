@@ -63,7 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .context(format!("Unable to read sav file: {:?}", sav_path))?;
             gbrs::Emulator::load_save_state(&rom, sav_path, &sav)?
         }
-        None => gbrs::Emulator::for_rom(&rom, &args.rom_path),
+        None => gbrs::Emulator::for_rom(&rom, &args.rom_path)?,
     };
     let sdl_context = sdl2::init()?;
     let video_subsystem = sdl_context.video()?;

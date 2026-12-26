@@ -11,7 +11,7 @@ mod terminal;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use anyhow::{anyhow, Context};
+use anyhow::Context;
 use clap::Parser;
 use crossterm::event::{self, Event, KeyEventKind};
 
@@ -81,9 +81,9 @@ fn main() -> anyhow::Result<()> {
         Some(sav_path) => {
             let sav = std::fs::read(sav_path)
                 .with_context(|| format!("Unable to read save state: {sav_path:?}"))?;
-            gbrs::Emulator::load_save_state(&rom, sav_path, &sav).map_err(|e| anyhow!("{e}"))?
+            gbrs::Emulator::load_save_state(&rom, sav_path, &sav)?
         }
-        None => gbrs::Emulator::for_rom(&rom, &args.rom_path),
+        None => gbrs::Emulator::for_rom(&rom, &args.rom_path)?,
     };
 
     // `play` restores the terminal before returning, so we can print afterwards.

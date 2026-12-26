@@ -1,5 +1,6 @@
 use std::time::{Duration, SystemTime};
 
+use anyhow::{bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
 
@@ -8,7 +9,7 @@ pub trait Cartridge {
     fn read(&self, addr: u16) -> u8;
     fn write(&mut self, addr: u16, byte: u8);
     /// When loading the cartridge state from a save file, use this to set the rom data in the cartridge
-    fn set_rom(&mut self, rom: &[u8]);
+    fn set_rom(&mut self, rom: &[u8]) -> anyhow::Result<()>;
 }
 
 /// Small games of not more than 32 KiB ROM do not require a MBC chip for ROM banking.
@@ -24,15 +25,16 @@ pub struct NoMbc {
 }
 
 impl NoMbc {
-    pub fn from_game_rom(rom: &[u8]) -> Self {
-        assert!(
+    pub fn from_game_rom(rom: &[u8]) -> anyhow::Result<Self> {
+        ensure!(
             rom.len() == 0x8000,
-            "Cartridge with No MBC only supports 32 KiB ROM"
+            "A ROM without a bank controller must be 32 KiB, but this one is {} bytes",
+            rom.len()
         );
-        NoMbc {
+        Ok(NoMbc {
             rom: rom.to_vec(),
             ext_ram: [0; 0x2000],
-        }
+        })
     }
 }
 
@@ -54,8 +56,9 @@ impl Cartridge for NoMbc {
         }
     }
 
-    fn set_rom(&mut self, rom: &[u8]) {
+    fn set_rom(&mut self, rom: &[u8]) -> anyhow::Result<()> {
         self.rom = rom.to_vec();
+        Ok(())
     }
 }
 
@@ -72,42 +75,62 @@ pub struct Mbc1 {
 type RomBank = [u8; 0x4000];
 
 /// Check that the ROM is as long as its header says, and split it into banks.
-fn rom_banks(rom: &[u8]) -> Vec<RomBank> {
+fn rom_banks(rom: &[u8]) -> anyhow::Result<Vec<RomBank>> {
     let rom_size_byte = rom[0x0148];
-    assert!((0x00..=0x08).contains(&rom_size_byte));
-    let num_banks = 2 << rom_size_byte;
-    assert_eq!(
-        rom.len(),
-        num_banks * size_of::<RomBank>(),
-        "ROM should be num banks * 16 KiB"
+    ensure!(
+        rom_size_byte <= 0x08,
+        "Unknown ROM size in the header: {rom_size_byte:#04X}"
     );
-    rom.as_chunks().0.to_vec()
+    let size = (2 << rom_size_byte) * size_of::<RomBank>();
+    ensure!(
+        rom.len() == size,
+        "The ROM is {} bytes, but its header says {size}",
+        rom.len()
+    );
+    Ok(rom.as_chunks().0.to_vec())
 }
 
-fn empty_ram_banks(rom: &[u8]) -> Vec<RamBank> {
+fn empty_ram_banks(rom: &[u8]) -> anyhow::Result<Vec<RamBank>> {
     let num_banks = match rom[0x0149] {
         0x00 | 0x01 => 0,
         0x02 => 1,
         0x03 => 4,
-        ram_size_byte => panic!("Unexpected RAM size: {ram_size_byte:X}"),
+        ram_size_byte => bail!("Unsupported cartridge RAM size: {ram_size_byte:#04X}"),
     };
-    vec![RamBank([0; 0x2000]); num_banks]
+    Ok(vec![RamBank([0; 0x2000]); num_banks])
+}
+
+/// Read from a RAM bank at address 0xA000-0xBFFF. A bank number past the last bank wraps around,
+/// because the cartridge ignores the extra bits.
+fn read_ram(banks: &[RamBank], idx: usize, addr: u16) -> u8 {
+    match banks.len() {
+        0 => 0xFF,
+        len => banks[idx % len].0[addr as usize - 0xA000],
+    }
+}
+
+/// Write to the byte that `read_ram` reads.
+fn write_ram(banks: &mut [RamBank], idx: usize, addr: u16, byte: u8) {
+    let len = banks.len();
+    if len > 0 {
+        banks[idx % len].0[addr as usize - 0xA000] = byte;
+    }
 }
 
 impl Mbc1 {
-    pub fn from_game_rom(rom: &[u8]) -> Self {
-        let rom_banks = rom_banks(rom);
-        assert!(
+    pub fn from_game_rom(rom: &[u8]) -> anyhow::Result<Self> {
+        let rom_banks = rom_banks(rom)?;
+        ensure!(
             rom_banks.len() <= 32,
-            "Only support 5 bits for ROM bank selection"
+            "MBC1 games over 512 KiB are not supported"
         );
-        Mbc1 {
+        Ok(Mbc1 {
             rom_banks,
-            ram_banks: empty_ram_banks(rom),
+            ram_banks: empty_ram_banks(rom)?,
             rom_bank_idx: 1,
             ram_bank_idx: 0,
             ram_enable: false,
-        }
+        })
     }
 }
 
@@ -116,10 +139,12 @@ impl Cartridge for Mbc1 {
     fn read(&self, addr: u16) -> u8 {
         match addr {
             0x0000..=0x3FFF => self.rom_banks[0][addr as usize],
-            0x4000..=0x7FFF => self.rom_banks[self.rom_bank_idx][addr as usize - 0x4000],
+            0x4000..=0x7FFF => {
+                self.rom_banks[self.rom_bank_idx % self.rom_banks.len()][addr as usize - 0x4000]
+            }
             0xA000..=0xBFFF => {
                 if self.ram_enable {
-                    self.ram_banks[self.ram_bank_idx].0[addr as usize - 0xA000]
+                    read_ram(&self.ram_banks, self.ram_bank_idx, addr)
                 } else {
                     0xFF
                 }
@@ -135,7 +160,6 @@ impl Cartridge for Mbc1 {
                 self.ram_enable = byte & 0xF == 0xA;
             }
             0x2000..=0x3FFF => {
-                // TODO: maybe mask this further if idx out of bounds error
                 let idx = byte & 0b0001_1111;
                 self.rom_bank_idx = match idx {
                     0 => 1,
@@ -147,20 +171,21 @@ impl Cartridge for Mbc1 {
                 self.ram_bank_idx = idx as usize;
             }
             0x6000..=0x7FFF => {
-                // TODO: bank mode select
-                panic!("Have not implemented bank mode select for MBC1")
+                // TODO: bank mode select. We act as if mode 1 is always selected. In mode 0, a
+                // cartridge with 32 KiB of RAM should use only its first RAM bank.
             }
             0xA000..=0xBFFF => {
                 if self.ram_enable {
-                    self.ram_banks[self.ram_bank_idx].0[addr as usize - 0xA000] = byte;
+                    write_ram(&mut self.ram_banks, self.ram_bank_idx, addr, byte);
                 }
             }
             _ => panic!("Illegal write to cartridge: {} <- {}", addr, byte),
         }
     }
 
-    fn set_rom(&mut self, rom: &[u8]) {
-        self.rom_banks = rom_banks(rom);
+    fn set_rom(&mut self, rom: &[u8]) -> anyhow::Result<()> {
+        self.rom_banks = rom_banks(rom)?;
+        Ok(())
     }
 }
 
@@ -241,13 +266,13 @@ pub struct Mbc3 {
 }
 
 impl Mbc3 {
-    pub fn from_game_rom(rom: &[u8]) -> Self {
-        let rom_banks = rom_banks(rom);
-        assert!(rom_banks.len() <= 128, "MBC3 can have up to 2 MiB of ROM");
-        Mbc3 {
+    pub fn from_game_rom(rom: &[u8]) -> anyhow::Result<Self> {
+        let rom_banks = rom_banks(rom)?;
+        ensure!(rom_banks.len() <= 128, "MBC3 can have up to 2 MiB of ROM");
+        Ok(Mbc3 {
             rom_banks,
             rom_bank_idx: 1,
-            ram_banks: empty_ram_banks(rom),
+            ram_banks: empty_ram_banks(rom)?,
             ram_bank_or_rtc_select: RamBankOrRtcSelect::Ram { idx: 0 },
             clock_registers: RealTimeClockRegisters {
                 seconds: 0,
@@ -260,7 +285,7 @@ impl Mbc3 {
             },
             enable_ram_and_rtc: false,
             latch_state: LatchState::Latched,
-        }
+        })
     }
 }
 
@@ -269,12 +294,14 @@ impl Cartridge for Mbc3 {
     fn read(&self, addr: u16) -> u8 {
         match addr {
             0x0000..=0x3FFF => self.rom_banks[0][addr as usize],
-            0x4000..=0x7FFF => self.rom_banks[self.rom_bank_idx][addr as usize - 0x4000],
+            0x4000..=0x7FFF => {
+                self.rom_banks[self.rom_bank_idx % self.rom_banks.len()][addr as usize - 0x4000]
+            }
             0xA000..=0xBFFF => {
                 if self.enable_ram_and_rtc {
                     match self.ram_bank_or_rtc_select {
                         RamBankOrRtcSelect::Ram { idx } => {
-                            self.ram_banks[idx as usize].0[addr as usize - 0xA000]
+                            read_ram(&self.ram_banks, idx as usize, addr)
                         }
                         RamBankOrRtcSelect::Seconds => self.clock_registers.seconds,
                         RamBankOrRtcSelect::Minutes => self.clock_registers.minutes,
@@ -342,7 +369,7 @@ impl Cartridge for Mbc3 {
                 if self.enable_ram_and_rtc {
                     match self.ram_bank_or_rtc_select {
                         RamBankOrRtcSelect::Ram { idx } => {
-                            self.ram_banks[idx as usize].0[addr as usize - 0xA000] = byte;
+                            write_ram(&mut self.ram_banks, idx as usize, addr, byte);
                         }
                         // TODO: implement writes to clock register
                         RamBankOrRtcSelect::Seconds => {
@@ -368,10 +395,65 @@ impl Cartridge for Mbc3 {
         }
     }
 
-    fn set_rom(&mut self, rom: &[u8]) {
-        self.rom_banks = rom_banks(rom);
+    fn set_rom(&mut self, rom: &[u8]) -> anyhow::Result<()> {
+        self.rom_banks = rom_banks(rom)?;
+        Ok(())
     }
 }
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct RamBank(#[serde(with = "BigArray")] pub [u8; 0x2000]);
+
+#[cfg(test)]
+mod tests {
+    use crate::mmu::{Memory, Mmu};
+
+    const MBC1: u8 = 0x03;
+    const MBC3: u8 = 0x13;
+
+    /// A ROM with 4 banks, each filled with its own number.
+    fn rom(cartridge_type: u8, ram_size: u8) -> Vec<u8> {
+        let mut rom: Vec<u8> = (0..4).flat_map(|bank| [bank; 0x4000]).collect();
+        rom[0x147] = cartridge_type;
+        rom[0x148] = 1; // 4 ROM banks
+        rom[0x149] = ram_size;
+        rom
+    }
+
+    #[test]
+    fn bank_numbers_wrap_around() {
+        for cartridge_type in [MBC1, MBC3] {
+            let mut mmu = Mmu::new(&rom(cartridge_type, 2)).unwrap();
+            for (bank, wrapped) in [(1, 1), (3, 3), (6, 2), (31, 3)] {
+                mmu.write_byte(0x2000, bank);
+                assert_eq!(mmu.read_byte(0x4000), wrapped);
+            }
+            // One RAM bank, so every bank number selects it.
+            mmu.write_byte(0x0000, 0x0A);
+            mmu.write_byte(0xA000, 42);
+            mmu.write_byte(0x4000, 3);
+            assert_eq!(mmu.read_byte(0xA000), 42);
+        }
+    }
+
+    #[test]
+    fn missing_ram_reads_ff() {
+        for cartridge_type in [MBC1, MBC3] {
+            let mut mmu = Mmu::new(&rom(cartridge_type, 0)).unwrap();
+            mmu.write_byte(0x0000, 0x0A);
+            mmu.write_byte(0xA000, 42);
+            assert_eq!(mmu.read_byte(0xA000), 0xFF);
+        }
+    }
+
+    #[test]
+    fn bad_roms_are_errors() {
+        let error = |rom: &[u8]| Mmu::new(rom).err().expect("an error").to_string();
+        assert!(error(&[]).contains("too short"));
+        assert!(error(&rom(MBC1, 0)[..0x8000]).contains("its header says 65536"));
+        assert!(error(&rom(MBC1, 9)).contains("RAM size: 0x09"));
+        assert!(error(&rom(0, 0)).contains("must be 32 KiB"));
+        assert!(error(&rom(0x19, 0)).contains("MBC5"));
+        assert!(error(&rom(0xFC, 0)).contains("cartridge type: 0xFC"));
+    }
+}
