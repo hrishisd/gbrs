@@ -255,7 +255,7 @@ mod test {
     #[test]
     fn run_boot_rom() {
         let rom = include_bytes!("../roms/dmg-acid2.gb");
-        let mut cpu = Cpu::new(Mmu::new(rom), false);
+        let mut cpu = Cpu::new(Mmu::new(rom).unwrap(), false);
         for _ in 0..10_000_000 {
             if cpu.regs.pc == 0x100 {
                 return;
@@ -269,7 +269,7 @@ mod test {
     #[test]
     fn interrupt_priority() {
         use crate::mmu::InterruptKind::{self, *};
-        let mut cpu = Cpu::new(Mmu::new(&[0; 0x8000]), false);
+        let mut cpu = Cpu::new(Mmu::new(&[0; 0x8000]).unwrap(), false);
         cpu.mmu.in_boot_rom = false;
         cpu.regs.sp = 0xFFFE;
         cpu.mmu.interrupts_enabled = EnumSet::all();

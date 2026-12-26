@@ -742,7 +742,7 @@ mod tests {
         // NOP
         // NOP
         // ...
-        let mut cpu = Cpu::new(Mmu::new(&program), false);
+        let mut cpu = Cpu::new(Mmu::new(&program).unwrap(), false);
         cpu.mmu.in_boot_rom = false;
         assert_eq!(cpu.ime, Disabled);
         cpu.step();
@@ -766,7 +766,7 @@ mod tests {
         // EI
         // DI
         // NOP
-        let mut cpu = Cpu::new(Mmu::new(&program), false);
+        let mut cpu = Cpu::new(Mmu::new(&program).unwrap(), false);
         cpu.mmu.in_boot_rom = false;
         assert_eq!(cpu.ime, Disabled);
         cpu.step();
@@ -782,7 +782,7 @@ mod tests {
         #[test]
         fn sub_a_a(a: u8, init_flags: bool) {
             use Flag::*;
-            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM), false);
+            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM).unwrap(), false);
             for flag in [Z, N, H, C] {
                 cpu.regs.set_flag(flag, init_flags);
             }
@@ -798,7 +798,7 @@ mod tests {
         #[test]
         fn xor_a_a(a: u8, init_flags: bool) {
             use Flag::*;
-            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM),false);
+            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM).unwrap(),false);
             for flag in [Z, N, H, C] {
                 cpu.regs.set_flag(flag, init_flags);
             }
@@ -814,7 +814,7 @@ mod tests {
         #[test]
         fn or_a_a(a: u8, init_flags: bool) {
             use Flag::*;
-            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM), false);
+            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM).unwrap(), false);
             for flag in [Z, N, H, C] {
                 cpu.regs.set_flag(flag, init_flags);
             }
@@ -830,7 +830,7 @@ mod tests {
         #[test]
         fn and_a_a(a: u8, init_flags: bool) {
             use Flag::*;
-            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM), false);
+            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM).unwrap(), false);
             for flag in [Z, N, H, C] {
                 cpu.regs.set_flag(flag, init_flags);
             }
@@ -846,7 +846,7 @@ mod tests {
         #[test]
         fn cp_a_a(a: u8, init_flags: bool) {
             use Flag::*;
-            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM),false);
+            let mut cpu= Cpu::new(Mmu::new(&FAKE_ROM).unwrap(),false);
             for flag in [Z, N, H, C] {
                 cpu.regs.set_flag(flag, init_flags);
             }

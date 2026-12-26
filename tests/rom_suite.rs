@@ -293,7 +293,8 @@ fn run_case(case: &Case, root: &Path, png_dir: &Path) -> Row {
     LAST_PANIC.with(|p| *p.borrow_mut() = None);
     IN_EMULATOR.with(|f| f.set(true));
     let res = panic::catch_unwind(AssertUnwindSafe(|| {
-        let emu = emu_slot.insert(Emulator::for_rom(&rom, &rom_path));
+        let emu =
+            emu_slot.insert(Emulator::for_rom(&rom, &rom_path).unwrap_or_else(|e| panic!("{e}")));
         // The DMG boot ROM always runs first. The time budget starts at the cartridge entry.
         // It takes about 23.6M T-cycles; a cap turns a regression that hangs it into a TIMEOUT.
         // Steps are counted too, in case a regression makes `step` return 0 cycles.

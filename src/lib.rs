@@ -5,11 +5,8 @@ pub mod mmu;
 pub mod ppu;
 mod timer;
 mod util;
-use anyhow::Context;
-use std::{
-    error::Error,
-    path::{Path, PathBuf},
-};
+use anyhow::{ensure, Context};
+use std::path::{Path, PathBuf};
 use twox_hash::xxh3;
 
 use enumset::EnumSet;
@@ -32,48 +29,49 @@ pub struct Emulator {
 }
 
 impl Emulator {
-    pub fn for_rom(rom: &[u8], rom_path: &Path) -> Self {
+    pub fn for_rom(rom: &[u8], rom_path: &Path) -> anyhow::Result<Self> {
         let rom_name = rom_path
             .file_stem()
-            .and_then(|path| path.to_str())
-            .expect("Illegal ROM file name")
-            .to_string();
+            .context("The ROM path has no file name")?
+            .to_string_lossy()
+            .into_owned();
         let save_dir = rom_path
             .parent()
             .unwrap_or(Path::new("."))
             .join(&rom_name)
             .to_path_buf();
+        let cpu = cpu::Cpu::new(mmu::Mmu::new(rom)?, false);
         eprintln!("Will put save files in {:?}", save_dir);
-        let cpu = cpu::Cpu::new(mmu::Mmu::new(rom), false);
-        Self {
+        Ok(Self {
             cpu,
             rom_name,
             save_dir,
             rom_hash: xxh3::hash64(rom),
-        }
+        })
     }
 
     pub fn load_save_state(
         rom: &[u8],
         save_state_path: &Path,
         save_state: &[u8],
-    ) -> Result<Self, Box<dyn Error>> {
+    ) -> anyhow::Result<Self> {
         let save_state = zstd::decode_all(save_state)?;
         let mut emu: Emulator =
             rmp_serde::from_slice(&save_state).context("Error while deserializing emulator sav")?;
-        if xxh3::hash64(rom) != emu.rom_hash {
-            return Err("The provided ROM does not match the hash in the save state. This is not the correct ROM for the save.".into());
-        }
+        ensure!(
+            xxh3::hash64(rom) == emu.rom_hash,
+            "The provided ROM does not match the hash in the save state. This is not the correct ROM for the save."
+        );
         let save_dir = save_state_path
             .parent()
             .unwrap_or(Path::new("."))
             .to_path_buf();
         emu.save_dir = save_dir;
-        emu.cpu.mmu.set_cart_rom(rom);
+        emu.cpu.mmu.set_cart_rom(rom)?;
         Ok(emu)
     }
 
-    pub fn dump_save_state(&self) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn dump_save_state(&self) -> anyhow::Result<()> {
         // create save dir if it doesn't exist
         std::fs::create_dir_all(&self.save_dir).context("Failed to create save dir")?;
         let file_name = format!(
@@ -155,7 +153,7 @@ mod test {
         let rom = include_bytes!("../roms/dmg-acid2.gb");
         let dir = std::env::temp_dir().join(format!("gbrs-save-state-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut original = Emulator::for_rom(rom, &dir.join("game.gb"));
+        let mut original = Emulator::for_rom(rom, &dir.join("game.gb")).unwrap();
         for _ in 0..60 {
             original.run_frame();
         }
@@ -187,7 +185,7 @@ mod test {
         let rom = include_bytes!("../roms/dmg-acid2.gb");
         let save = include_bytes!("../tests/fixtures/dmg-acid2-300-frames.sav.zst");
         let mut loaded = Emulator::load_save_state(rom, Path::new("old.sav.zst"), save).unwrap();
-        let mut fresh = Emulator::for_rom(rom, Path::new("dmg-acid2.gb"));
+        let mut fresh = Emulator::for_rom(rom, Path::new("dmg-acid2.gb")).unwrap();
         for _ in 0..300 {
             fresh.run_frame();
         }
@@ -214,7 +212,7 @@ mod test {
             0x18, 0xE7,                        // JR $0150
         ];
         rom[0x150..0x150 + program.len()].copy_from_slice(&program);
-        let mut emu = Emulator::for_rom(&rom, Path::new("buttons.gb"));
+        let mut emu = Emulator::for_rom(&rom, Path::new("buttons.gb")).unwrap();
         for _ in 0..500 {
             emu.run_frame(); // the boot ROM
         }

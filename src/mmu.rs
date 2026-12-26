@@ -1,3 +1,4 @@
+use anyhow::{bail, ensure};
 use enumset::{EnumSet, EnumSetType};
 use serde::{Deserialize, Serialize};
 use serde_big_array::BigArray;
@@ -61,26 +62,26 @@ pub struct Mmu {
 }
 
 impl Mmu {
-    pub fn new(rom: &[u8]) -> Self {
+    pub fn new(rom: &[u8]) -> anyhow::Result<Self> {
+        ensure!(
+            rom.len() >= 0x150,
+            "The file is too short to be a Game Boy ROM"
+        );
         let mbc_type = rom[0x0147];
         let cartridge: Box<dyn Cartridge> = match mbc_type {
-            0x00 | 0x08 | 0x09 => Box::new(cartridge::NoMbc::from_game_rom(rom)),
+            0x00 | 0x08 | 0x09 => Box::new(cartridge::NoMbc::from_game_rom(rom)?),
             0x01..=0x03 => {
                 // MBC1
-                Box::new(cartridge::Mbc1::from_game_rom(rom))
+                Box::new(cartridge::Mbc1::from_game_rom(rom)?)
             }
             0x0F..=0x13 => {
                 // MBC3
-                Box::new(cartridge::Mbc3::from_game_rom(rom))
+                Box::new(cartridge::Mbc3::from_game_rom(rom)?)
             }
-            0x19..=0x1E => {
-                todo!("Support MBC 5")
-            }
-            _ => {
-                todo!("Unsupported MBC: {:0X}", mbc_type)
-            }
+            0x19..=0x1E => bail!("MBC5 games are not supported yet"),
+            _ => bail!("Unsupported cartridge type: {mbc_type:#04X}"),
         };
-        Mmu {
+        Ok(Mmu {
             cartridge,
             work_ram: [0; 0x2000],
             high_ram: [0; 0x80],
@@ -93,11 +94,11 @@ impl Mmu {
             in_boot_rom: true,
             joypad_select: JoypadSelect::None,
             pressed_buttons: EnumSet::empty(),
-        }
+        })
     }
 
-    pub fn set_cart_rom(&mut self, rom: &[u8]) {
-        self.cartridge.set_rom(rom);
+    pub fn set_cart_rom(&mut self, rom: &[u8]) -> anyhow::Result<()> {
+        self.cartridge.set_rom(rom)
     }
 }
 
@@ -133,9 +134,7 @@ impl Memory for Mmu {
                 object_attributes.as_bytes()[byte_offset as usize]
             }
             // not usable
-            0xFEA0..=0xFEFF => {
-                panic!("Program accessed invalid memory: {addr:X}")
-            }
+            0xFEA0..=0xFEFF => 0x00,
             // io registers
             0xFF00 => {
                 let (select_hi, select_lo) = self.joypad_select.to_be_bits();
@@ -172,10 +171,10 @@ impl Memory for Mmu {
                         true,
                         select_hi,
                         select_lo,
-                        btn_state(Start) || btn_state(Down),
-                        btn_state(Select) || btn_state(Up),
-                        btn_state(B) || btn_state(Left),
-                        btn_state(A) || btn_state(Right),
+                        btn_state(Start) && btn_state(Down),
+                        btn_state(Select) && btn_state(Up),
+                        btn_state(B) && btn_state(Left),
+                        btn_state(A) && btn_state(Right),
                     ]),
                 }
             }
@@ -204,7 +203,7 @@ impl Memory for Mmu {
                 ])
             }
             0xFF0F => self.interrupts_requested.as_u8(),
-            0xFF10..=0xFF3F => {
+            0xFF10..=0xFF26 | 0xFF30..=0xFF3F => {
                 // TODO: audio
                 0x00
             }
@@ -245,45 +244,19 @@ impl Memory for Mmu {
             0xFF43 => self.ppu.viewport_offset.x,
             0xFF44 => self.ppu.line,
             0xFF45 => self.ppu.lyc,
-            0xFF46 => {
-                panic!("Attempted to read from DMA transfer register")
-            }
             0xFF47 => self.ppu.bg_color_palette.into(),
             0xFF48 => self.ppu.obj_color_palettes[0].into(),
             0xFF49 => self.ppu.obj_color_palettes[1].into(),
             // Window position
             0xFF4A => self.ppu.window_top_left.y,
             0xFF4B => self.ppu.window_top_left.x,
-            0xFF4D => {
-                // todo!("CGB mode only, prepare speed switch")
-                0xFF
-            }
-            0xFF4F => {
-                // todo!("CGB mode only, VRAM bank select")
-                0xFF
-            }
-            0xFF50 => {
-                // set to non-zero to disable boot ROM
-                panic!("Attempted to read from boot ROM disable register")
-            }
-            0xFF51..=0xFF55 => {
-                // VRAM DMA
-                // todo!("CGB mode only, LCD VRAM DMA transfers")
-                0xFF
-            }
-            0xFF68..=0xFF6B => {
-                // todo!("CGB only, BG/OBJ Palettes")
-                0xFF
-            }
-            0xFF70 => {
-                // todo!("CGB mode only, WRAM Bank select")
-                0xFF
-            }
             // high ram?
             0xFF80..=0xFFFE => self.high_ram[addr as usize - 0xFF80],
             // interrupt enable register
             0xFFFF => self.interrupts_enabled.as_u8(),
-            _ => panic!("Unhandled register read for addr: {addr:X}"),
+            // Write-only registers and registers the DMG doesn't have.
+            // TODO: DMA (0xFF46) should read back the last value written.
+            _ => 0xFF,
         }
     }
 
@@ -567,7 +540,7 @@ mod tests {
 
     #[test]
     fn oam_memory_rw() {
-        let mut mmu = Mmu::new(&[0; 0x8000]);
+        let mut mmu = Mmu::new(&[0; 0x8000]).unwrap();
         for addr in 0xFE00..=0xFE9F {
             assert_eq!(mmu.read_byte(addr), 0);
         }
@@ -598,5 +571,27 @@ mod tests {
         assert_eq!(mmu.read_byte(obj_addr + 1), x_pos);
         assert_eq!(mmu.read_byte(obj_addr + 2), tile_idx);
         assert_eq!(mmu.read_byte(obj_addr + 3), attributes);
+    }
+
+    #[test]
+    fn every_address_can_be_read() {
+        let mmu = Mmu::new(&[0; 0x8000]).unwrap();
+        for addr in 0..=0xFFFF {
+            mmu.read_byte(addr);
+        }
+        assert_eq!(mmu.read_byte(0xFEA0), 0x00);
+        assert_eq!(mmu.read_byte(0xFF03), 0xFF);
+    }
+
+    #[test]
+    fn joypad_reads_0_for_pressed_buttons() {
+        let mut mmu = Mmu::new(&[0; 0x8000]).unwrap();
+        mmu.pressed_buttons = Button::A | Button::Down;
+        // Bit 4 = 0 selects the D-pad and bit 5 = 0 the other buttons. Bit 0 is A or Right, and
+        // bit 3 is Start or Down.
+        for (select, value) in [(0x10, 0xDE), (0x20, 0xE7), (0x00, 0xC6), (0x30, 0xFF)] {
+            mmu.write_byte(0xFF00, select);
+            assert_eq!(mmu.read_byte(0xFF00), value, "selected with {select:#04X}");
+        }
     }
 }
