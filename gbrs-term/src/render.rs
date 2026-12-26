@@ -112,7 +112,7 @@ impl Screen {
                 }
             },
             Renderer::Kitty(r) => match kitty::placement(size) {
-                Some(place) => r.draw(frame, place, out),
+                Some(place) => r.draw(self.shown.as_deref(), frame, place, out),
                 None if size.width == 0 || size.height == 0 => {
                     let need = "This terminal doesn't report its size in pixels";
                     let hint = "Run gbrs-term with --renderer text";

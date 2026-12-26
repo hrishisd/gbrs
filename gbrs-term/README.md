@@ -88,7 +88,9 @@ macOS Terminal.app, it uses the nearest of the 256 standard colours, which are a
 - `render.rs`: the renderers, which turn a frame into terminal output. Both send nothing when
   the screen is unchanged.
   - `kitty.rs`: scales the frame itself (nearest neighbour; terminals would blur it) to the
-    exact pixel size it is shown at, and sends it as a 2-bit PNG of about 10-30 KB.
+    exact pixel size it is shown at, and sends it as 9 horizontal bands (one in windows with
+    few rows), each a 2-bit PNG. Only bands that changed are sent. A full screen takes about
+    10-30 KB.
   - `halfblock.rs`: only cells that changed since the last drawn frame are sent, and colours
     are only sent when they change, as 24-bit or 256-colour codes. A scrolling scene costs a
     few KB per frame.
