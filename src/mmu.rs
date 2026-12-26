@@ -21,13 +21,6 @@ pub trait Memory {
     fn interrupts_requested(&self) -> EnumSet<InterruptKind>;
     fn clear_requested_interrupt(&mut self, interrupt: InterruptKind);
 
-    fn pressed_buttons(&self) -> EnumSet<Button>;
-    fn set_pressed_buttons(&mut self, buttons: EnumSet<Button>);
-    fn in_boot_rom(&self) -> bool;
-    fn set_not_in_boot_rom(&mut self);
-
-    fn ppu_as_ref(&self) -> &Ppu;
-
     fn read_word(&self, addr: u16) -> u16 {
         let lo = self.read_byte(addr);
         let hi = self.read_byte(addr + 1);
@@ -39,8 +32,6 @@ pub trait Memory {
         self.write_byte(addr, lo);
         self.write_byte(addr + 1, hi);
     }
-
-    fn set_cart_rom(&mut self, rom: &[u8]);
 }
 
 #[derive(Serialize, Deserialize)]
@@ -103,6 +94,10 @@ impl Mmu {
             joypad_select: JoypadSelect::None,
             pressed_buttons: EnumSet::empty(),
         }
+    }
+
+    pub fn set_cart_rom(&mut self, rom: &[u8]) {
+        self.cartridge.set_rom(rom);
     }
 }
 
@@ -293,7 +288,6 @@ impl Memory for Mmu {
     }
 
     fn write_byte(&mut self, addr: u16, byte: u8) {
-        // println!("MMU: Write byte {:#X}: {:#X}", addr, byte);
         match addr {
             // ROM banks
             0x0000..=0x7FFF => {
@@ -421,30 +415,8 @@ impl Memory for Mmu {
                 }
             }
             // Background viewport position
-            0xFF42 => {
-                // if self.ppu.viewport_offset.y != byte {
-                // let now = std::time::Instant::now();
-                // let duration = now - self.ppu.last_viewport_update;
-                // println!(
-                //     "Viewport y changed from {:?} to {:?} after {:?}, during LCD mode {:?}",
-                //     self.ppu.viewport_offset.y, byte, duration, self.ppu.mode
-                // );
-                // self.ppu.last_viewport_update = now;
-                // }
-                self.ppu.viewport_offset.y = byte;
-            }
-            0xFF43 => {
-                // if self.ppu.viewport_offset.x != byte {
-                //     let now = std::time::Instant::now();
-                //     let duration = now - self.ppu.last_viewport_update;
-                //     println!(
-                //         "Viewport x changed from {:?} to {:?} after {:?} during LCD mode {:?}",
-                //         self.ppu.viewport_offset.x, byte, duration, self.ppu.mode
-                //     );
-                //     self.ppu.last_viewport_update = now;
-                // }
-                self.ppu.viewport_offset.x = byte;
-            }
+            0xFF42 => self.ppu.viewport_offset.y = byte,
+            0xFF43 => self.ppu.viewport_offset.x = byte,
             0xFF44 => {
                 eprintln!("ROM attempted to write to 0xFF44 which is a read-only IO register for the current LCD Y-position");
             }
@@ -526,31 +498,8 @@ impl Memory for Mmu {
         self.interrupts_requested
     }
 
-    fn pressed_buttons(&self) -> EnumSet<Button> {
-        self.pressed_buttons
-    }
-
-    fn set_pressed_buttons(&mut self, buttons: EnumSet<Button>) {
-        self.pressed_buttons = buttons;
-    }
-
-    fn in_boot_rom(&self) -> bool {
-        self.in_boot_rom
-    }
-
-    fn set_not_in_boot_rom(&mut self) {
-        self.in_boot_rom = false;
-    }
-
-    fn ppu_as_ref(&self) -> &Ppu {
-        &self.ppu
-    }
-
     fn clear_requested_interrupt(&mut self, interrupt: InterruptKind) {
         self.interrupts_requested.remove(interrupt);
-    }
-    fn set_cart_rom(&mut self, rom: &[u8]) {
-        self.cartridge.set_rom(rom);
     }
 }
 

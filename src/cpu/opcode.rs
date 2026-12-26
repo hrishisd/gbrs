@@ -1,31 +1,30 @@
 use crate::mmu::Memory;
 
 use super::{
-    register_file::{Flag, R16, R8},
+    register_file::{Flag, R16},
     Cpu, ImeState,
 };
 
+/// The 8-bit operand selected by a 3-bit field of an opcode.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum RstVec {
-    X00 = 0x00,
-    X08 = 0x08,
-    X10 = 0x10,
-    X18 = 0x18,
-    X20 = 0x20,
-    X28 = 0x28,
-    X30 = 0x30,
-    X38 = 0x38,
+pub enum Operand8 {
+    B,
+    C,
+    D,
+    E,
+    H,
+    L,
+    /// The byte in memory that HL points to
+    RefHl,
+    A,
 }
 
-pub enum CC {
-    /// Execute if Z is set
-    Z,
-    /// Execute if Z is not set
-    NZ,
-    /// Execute if C is set
-    C,
-    /// Execute if C is not set
-    NC,
+impl Operand8 {
+    /// Decode the lowest 3 bits.
+    pub fn from_bits(bits: u8) -> Self {
+        use Operand8::*;
+        [B, C, D, E, H, L, RefHl, A][(bits & 0b111) as usize]
+    }
 }
 
 /// Implementation of the unique types of cpu instructions.
@@ -34,22 +33,21 @@ pub enum CC {
 impl<M: Memory> Cpu<M> {
     // --- utility functions ---
     /// Fetch the 8-bit immediate that follows the opcode, and advance PC.
-    fn fetch_imm8(&mut self) -> u8 {
+    pub fn fetch_imm8(&mut self) -> u8 {
         let res = self.mmu.read_byte(self.regs.pc);
-        self.regs.pc += 1;
+        self.regs.pc = self.regs.pc.wrapping_add(1);
         res
     }
 
     /// Fetch the 16-bit immediate that follows the opcode, and advance PC.
     fn fetch_imm16(&mut self) -> u16 {
         let res = self.mmu.read_word(self.regs.pc);
-        self.regs.pc += 2;
+        self.regs.pc = self.regs.pc.wrapping_add(2);
         res
     }
 
     /// Pushes the word on to the stack in little-endian order (the lower-order byte is at the lower address).
     pub fn push_u16(&mut self, word: u16) {
-        // println!("PUSH {:#04X} at addr {:#04X}", word, self.regs.sp);
         let [lo, hi] = word.to_le_bytes();
         self.regs.sp = self.regs.sp.wrapping_sub(1);
         self.mmu.write_byte(self.regs.sp, hi);
@@ -62,30 +60,75 @@ impl<M: Memory> Cpu<M> {
         self.regs.sp = self.regs.sp.wrapping_add(1);
         let hi = self.mmu.read_byte(self.regs.sp);
         self.regs.sp = self.regs.sp.wrapping_add(1);
-        // println!(
-        //     "POP {:04X} at addr {:#04X}",
-        //     u16::from_le_bytes([lo, hi]),
-        //     self.regs.sp
-        // );
         u16::from_le_bytes([lo, hi])
     }
 
-    fn check_cond(&mut self, cond: CC) -> bool {
-        use Flag::{C, Z};
-        match cond {
-            CC::Z => self.regs.flag(Z),
-            CC::NZ => !self.regs.flag(Z),
-            CC::C => self.regs.flag(C),
-            CC::NC => !self.regs.flag(C),
+    /// Evaluate the condition (NZ, Z, NC or C) in bits 3-4 of an opcode.
+    pub fn condition(&self, opcode: u8) -> bool {
+        match opcode >> 3 & 0b11 {
+            0 => !self.regs.flag(Flag::Z),
+            1 => self.regs.flag(Flag::Z),
+            2 => !self.regs.flag(Flag::C),
+            _ => self.regs.flag(Flag::C),
+        }
+    }
+
+    pub fn read_operand(&self, operand: Operand8) -> u8 {
+        match operand {
+            Operand8::B => self.regs.b,
+            Operand8::C => self.regs.c,
+            Operand8::D => self.regs.d,
+            Operand8::E => self.regs.e,
+            Operand8::H => self.regs.h,
+            Operand8::L => self.regs.l,
+            Operand8::RefHl => self.mmu.read_byte(self.regs.hl()),
+            Operand8::A => self.regs.a,
+        }
+    }
+
+    pub fn write_operand(&mut self, operand: Operand8, val: u8) {
+        match operand {
+            Operand8::B => self.regs.b = val,
+            Operand8::C => self.regs.c = val,
+            Operand8::D => self.regs.d = val,
+            Operand8::E => self.regs.e = val,
+            Operand8::H => self.regs.h = val,
+            Operand8::L => self.regs.l = val,
+            Operand8::RefHl => self.mmu.write_byte(self.regs.hl(), val),
+            Operand8::A => self.regs.a = val,
+        }
+    }
+
+    /// Do the arithmetic operation selected by the lowest 3 bits of `op` on A and `x`.
+    pub fn alu(&mut self, op: u8, x: u8) {
+        let carry = self.regs.flag(Flag::C);
+        match op & 0b111 {
+            0 => self.alu_add(x, false),
+            1 => self.alu_add(x, carry),
+            2 => self.alu_sub(x, false),
+            3 => self.alu_sub(x, carry),
+            4 => self.alu_and(x),
+            5 => self.alu_xor(x),
+            6 => self.alu_or(x),
+            _ => self.alu_cp(x),
+        }
+    }
+
+    /// Do the shift or rotation selected by the lowest 3 bits of `op`.
+    pub fn alu_shift(&mut self, op: u8, val: u8) -> u8 {
+        match op & 0b111 {
+            0 => self.alu_rlc(val),
+            1 => self.alu_rrc(val),
+            2 => self.alu_rl(val),
+            3 => self.alu_rr(val),
+            4 => self.alu_sla(val),
+            5 => self.alu_sra(val),
+            6 => self.swap_byte(val),
+            _ => self.alu_srl(val),
         }
     }
 
     // --- 8-bit Arithmetic and Logic Instructions
-
-    /// Add the value and carry flag to A, and set flags accordingly
-    fn alu_adc(&mut self, x: u8) {
-        self.alu_add(x, self.regs.flag(Flag::C));
-    }
 
     /// Add the value and carry bit to A, and set flags accordingly
     fn alu_add(&mut self, x: u8, carry: bool) {
@@ -103,44 +146,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.a = result;
     }
 
-    /// ADC A,r8
-    pub fn adc_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_adc(self.regs.r8(r));
-        4
-    }
-
-    /// ADC A,\[HL\]
-    pub fn adc_a_ref_hl(&mut self) -> u8 {
-        self.alu_adc(self.mmu.read_byte(self.regs.hl()));
-        8
-    }
-
-    /// ADC A,n8
-    pub fn adc_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_adc(imm);
-        8
-    }
-
-    /// ADD A,r8
-    pub fn add_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_add(self.regs.r8(r), false);
-        4
-    }
-
-    /// ADD A,\[HL\]
-    pub fn add_a_ref_hl(&mut self) -> u8 {
-        self.alu_add(self.mmu.read_byte(self.regs.hl()), false);
-        8
-    }
-
-    /// ADD A,n8
-    pub fn add_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_add(imm, false);
-        8
-    }
-
     /// AND the value with A, and set flags
     fn alu_and(&mut self, x: u8) {
         use Flag::*;
@@ -149,25 +154,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.set_flag(N, false);
         self.regs.set_flag(H, true);
         self.regs.set_flag(C, false);
-    }
-
-    /// AND A,r8
-    pub fn and_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_and(self.regs.r8(r));
-        4
-    }
-
-    /// AND A,\[HL\]
-    pub fn and_a_ref_hl(&mut self) -> u8 {
-        self.alu_and(self.mmu.read_byte(self.regs.hl()));
-        8
-    }
-
-    /// AND A,n8
-    pub fn and_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_and(imm);
-        8
     }
 
     /// Subtract the carry flag and y from A, set flags accordingly, and return the result
@@ -190,27 +176,8 @@ impl<M: Memory> Cpu<M> {
         self.regs.a = prev_val;
     }
 
-    /// CP A,r8
-    pub fn cp_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_cp(self.regs.r8(r));
-        4
-    }
-
-    /// CP A,\[HL\]
-    pub fn cp_a_ref_hl(&mut self) -> u8 {
-        self.alu_cp(self.mmu.read_byte(self.regs.hl()));
-        8
-    }
-
-    /// CP A,n8
-    pub fn cp_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_cp(imm);
-        8
-    }
-
     /// Decrements the value by 1, sets flags, and returns the result
-    fn alu_dec(&mut self, x: u8) -> u8 {
+    pub fn alu_dec(&mut self, x: u8) -> u8 {
         use Flag::*;
         let result = x.wrapping_sub(1);
         self.regs.set_flag(Z, result == 0);
@@ -219,42 +186,14 @@ impl<M: Memory> Cpu<M> {
         result
     }
 
-    /// DEC r8
-    pub fn dec_r8(&mut self, r: R8) -> u8 {
-        let result = self.alu_dec(self.regs.r8(r));
-        self.regs.set_r8(r, result);
-        4
-    }
-
-    /// DEC \[HL\]
-    pub fn dec_ref_hl(&mut self) -> u8 {
-        let result = self.alu_dec(self.mmu.read_byte(self.regs.hl()));
-        self.mmu.write_byte(self.regs.hl(), result);
-        12
-    }
-
     /// Increments the value, sets flags, and returns the result
-    fn alu_inc(&mut self, val: u8) -> u8 {
+    pub fn alu_inc(&mut self, val: u8) -> u8 {
         use Flag::*;
         let result = val.wrapping_add(1);
         self.regs.set_flag(Z, result == 0);
         self.regs.set_flag(N, false);
         self.regs.set_flag(H, val & 0x0F == 0x0F);
         result
-    }
-
-    /// INC r8
-    pub fn inc_r8(&mut self, r: R8) -> u8 {
-        let result = self.alu_inc(self.regs.r8(r));
-        self.regs.set_r8(r, result);
-        4
-    }
-
-    /// INC \[HL\]
-    pub fn inc_ref_hl(&mut self) -> u8 {
-        let result = self.alu_inc(self.mmu.read_byte(self.regs.hl()));
-        self.mmu.write_byte(self.regs.hl(), result);
-        12
     }
 
     /// ORs register A with the 8-bit value, and sets flags
@@ -267,63 +206,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.set_flag(C, false);
     }
 
-    /// OR A,r8
-    pub fn or_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_or(self.regs.r8(r));
-        4
-    }
-
-    /// OR A,\[HL\]
-    pub fn or_a_ref_hl(&mut self) -> u8 {
-        self.alu_or(self.mmu.read_byte(self.regs.hl()));
-        8
-    }
-
-    /// OR A,n8
-    pub fn or_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_or(imm);
-        8
-    }
-
-    /// SBC A,r8
-    pub fn sbc_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_sub(self.regs.r8(r), self.regs.flag(Flag::C));
-        4
-    }
-
-    /// SBC A,\[HL\]
-    pub fn sbc_a_ref_hl(&mut self) -> u8 {
-        self.alu_sub(self.mmu.read_byte(self.regs.hl()), self.regs.flag(Flag::C));
-        8
-    }
-
-    /// SBC A,n8
-    pub fn sbc_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_sub(imm, self.regs.flag(Flag::C));
-        8
-    }
-
-    /// SUB A,r8
-    pub fn sub_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_sub(self.regs.r8(r), false);
-        4
-    }
-
-    /// SUB A,\[HL\]
-    pub fn sub_a_ref_hl(&mut self) -> u8 {
-        self.alu_sub(self.mmu.read_byte(self.regs.hl()), false);
-        8
-    }
-
-    /// SUB A,n8
-    pub fn sub_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_sub(imm, false);
-        8
-    }
-
     /// XORs A with the value, and sets flags
     fn alu_xor(&mut self, x: u8) {
         use Flag::*;
@@ -332,25 +214,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.set_flag(N, false);
         self.regs.set_flag(H, false);
         self.regs.set_flag(C, false);
-    }
-
-    /// XOR A,r8
-    pub fn xor_a_r8(&mut self, r: R8) -> u8 {
-        self.alu_xor(self.regs.r8(r));
-        4
-    }
-
-    /// XOR A,\[HL\]
-    pub fn xor_a_ref_hl(&mut self) -> u8 {
-        self.alu_xor(self.mmu.read_byte(self.regs.hl()));
-        8
-    }
-
-    /// XOR A,n8
-    pub fn xor_a_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.alu_xor(imm);
-        8
     }
 
     // --- 16-bit Arithmetic Instructions ---
@@ -387,62 +250,12 @@ impl<M: Memory> Cpu<M> {
     // --- Bit Operations Instructions ---
 
     /// Test bit u3 in register r8, set the zero flag if bit not set.
-    fn test_bit_u3(&mut self, u3: u8, val: u8) {
+    pub fn test_bit_u3(&mut self, u3: u8, val: u8) {
         use Flag::*;
         let bit = (val >> u3) & 1;
         self.regs.set_flag(Z, bit == 0);
         self.regs.set_flag(N, false);
         self.regs.set_flag(H, true);
-    }
-
-    /// BIT u3,r8
-    pub fn bit_u3_r8(&mut self, u3: u8, reg: R8) -> u8 {
-        self.test_bit_u3(u3, self.regs.r8(reg));
-        8
-    }
-
-    /// BIT u3,\[HL\]
-    pub fn bit_u3_ref_hl(&mut self, u3: u8) -> u8 {
-        self.test_bit_u3(u3, self.mmu.read_byte(self.regs.hl()));
-        12
-    }
-
-    /// RES u3,r8
-    ///
-    /// Set bit u3 in register r8 to 0. Bit 0 is the rightmost one, bit 7 the leftmost one.
-    pub fn res_u3_r8(&mut self, u3: u8, reg: R8) -> u8 {
-        let mask = !(1 << u3);
-        self.regs.set_r8(reg, self.regs.r8(reg) & mask);
-        8
-    }
-
-    /// RES u3,\[HL\]
-    ///
-    /// Set bit u3 in the byte pointed by HL to 0. Bit 0 is the rightmost one, bit 7 the leftmost one.
-    pub fn res_u3_ref_hl(&mut self, u3: u8) -> u8 {
-        let mask = !(1 << u3);
-        let val = self.mmu.read_byte(self.regs.hl()) & mask;
-        self.mmu.write_byte(self.regs.hl(), val);
-        16
-    }
-
-    /// SET u3,r8
-    ///
-    /// Set bit u3 in register r8 to 1. Bit 0 is the rightmost one, bit 7 the leftmost one.
-    pub fn set_u3_r8(&mut self, u3: u8, reg: R8) -> u8 {
-        let mask = 1 << u3;
-        self.regs.set_r8(reg, self.regs.r8(reg) | mask);
-        8
-    }
-
-    /// SET u3,\[HL\]
-    ///
-    /// Set bit u3 in the byte pointed by HL to 1. Bit 0 is the rightmost one, bit 7 the leftmost one.
-    pub fn set_u3_ref_hl(&mut self, u3: u8) -> u8 {
-        let mask = 1 << u3;
-        let val = self.mmu.read_byte(self.regs.hl()) | mask;
-        self.mmu.write_byte(self.regs.hl(), val);
-        16
     }
 
     /// Swap the upper 4 bits of the byte and the lower 4 ones. Set flags accordingly.
@@ -456,21 +269,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.set_flag(H, false);
         self.regs.set_flag(C, false);
         res
-    }
-
-    /// SWAP r8
-    pub fn swap_r8(&mut self, reg: R8) -> u8 {
-        let val = self.swap_byte(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// SWAP \[HL\]
-    pub fn swap_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let swapped = self.swap_byte(val);
-        self.mmu.write_byte(self.regs.hl(), swapped);
-        16
     }
 
     // --- Bit Shift Instructions ---
@@ -493,28 +291,6 @@ impl<M: Memory> Cpu<M> {
         res
     }
 
-    /// RL r8
-    pub fn rl_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_rl(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// RL \[HL\]
-    pub fn rl_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_rl(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
-    }
-
-    /// RLA
-    pub fn rla(&mut self) -> u8 {
-        self.rl_r8(R8::A);
-        self.regs.set_flag(Flag::Z, false);
-        4
-    }
-
     /// Rotate left, setting flags appropriately
     ///
     /// ```text
@@ -531,28 +307,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.set_flag(H, false);
         self.regs.set_flag(C, val & 0x80 != 0);
         res
-    }
-
-    /// RLC r8
-    pub fn rlc_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_rlc(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// RLC \[HL\]
-    pub fn rlc_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_rlc(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
-    }
-
-    /// RLCA
-    pub fn rlca(&mut self) -> u8 {
-        self.rlc_r8(R8::A);
-        self.regs.set_flag(Flag::Z, false);
-        4
     }
 
     /// Rotate bits right, through the carry flag, setting flags appropriately.
@@ -573,28 +327,6 @@ impl<M: Memory> Cpu<M> {
         res
     }
 
-    /// RR r8
-    pub fn rr_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_rr(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// RR \[HL\]
-    pub fn rr_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_rr(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
-    }
-
-    /// RRA
-    pub fn rra(&mut self) -> u8 {
-        self.rr_r8(R8::A);
-        self.regs.set_flag(Flag::Z, false);
-        4
-    }
-
     /// Rotate right, setting flags appropriately
     ///
     /// ```text
@@ -613,28 +345,6 @@ impl<M: Memory> Cpu<M> {
         res
     }
 
-    /// RRC r8
-    pub fn rrc_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_rrc(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// RRC \[HL\]
-    pub fn rrc_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_rrc(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
-    }
-
-    /// RRCA
-    pub fn rrca(&mut self) -> u8 {
-        self.rrc_r8(R8::A);
-        self.regs.set_flag(Flag::Z, false);
-        4
-    }
-
     /// Shift left arithmetically, setting flags appropriately
     ///
     ///```text
@@ -650,21 +360,6 @@ impl<M: Memory> Cpu<M> {
         self.regs.set_flag(H, false);
         self.regs.set_flag(C, val & 0x80 != 0);
         res
-    }
-
-    /// SLA r8
-    pub fn sla_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_sla(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// SLA \[HL\]
-    pub fn sla_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_sla(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
     }
 
     /// Shift right arithmetically, setting flags appropriately.
@@ -686,21 +381,6 @@ impl<M: Memory> Cpu<M> {
         res
     }
 
-    /// SRA r8
-    pub fn sra_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_sra(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// SRA \[HL\]
-    pub fn sra_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_sra(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
-    }
-
     /// Shift right logically, setting flags appropriately.
     ///
     ///```text
@@ -718,61 +398,13 @@ impl<M: Memory> Cpu<M> {
         res
     }
 
-    /// SRL r8
-    pub fn srl_r8(&mut self, reg: R8) -> u8 {
-        let val = self.alu_srl(self.regs.r8(reg));
-        self.regs.set_r8(reg, val);
-        8
-    }
-
-    /// SRL \[HL\]
-    pub fn srl_ref_hl(&mut self) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        let rotated = self.alu_srl(val);
-        self.mmu.write_byte(self.regs.hl(), rotated);
-        16
-    }
-
     // --- Load Instructions ---
-
-    /// LD r8,r8
-    pub fn ld_r8_r8(&mut self, dest: R8, src: R8) -> u8 {
-        self.regs.set_r8(dest, self.regs.r8(src));
-        4
-    }
-
-    /// LD r8,n8
-    pub fn ld_r8_n8(&mut self, reg: R8) -> u8 {
-        let imm = self.fetch_imm8();
-        self.regs.set_r8(reg, imm);
-        8
-    }
 
     /// LD r16,n16
     pub fn ld_r16_n16(&mut self, r: R16) -> u8 {
         let word = self.fetch_imm16();
         self.regs.set_r16(r, word);
         12
-    }
-
-    /// LD \[HL\],r8
-    pub fn ld_ref_hl_r8(&mut self, reg: R8) -> u8 {
-        self.mmu.write_byte(self.regs.hl(), self.regs.r8(reg));
-        8
-    }
-
-    /// LD \[HL\],n8
-    pub fn ld_ref_hl_n8(&mut self) -> u8 {
-        let imm = self.fetch_imm8();
-        self.mmu.write_byte(self.regs.hl(), imm);
-        12
-    }
-
-    /// LD r8,\[HL\]
-    pub fn ld_r8_ref_hl(&mut self, reg: R8) -> u8 {
-        let val = self.mmu.read_byte(self.regs.hl());
-        self.regs.set_r8(reg, val);
-        8
     }
 
     /// LD \[r16\],A
@@ -878,9 +510,9 @@ impl<M: Memory> Cpu<M> {
     }
 
     /// CALL cc,n16
-    pub fn call_cc_n16(&mut self, cc: CC) -> u8 {
+    pub fn call_cc_n16(&mut self, cond: bool) -> u8 {
         let jump_addr = self.fetch_imm16();
-        if self.check_cond(cc) {
+        if cond {
             self.push_u16(self.regs.pc);
             self.regs.pc = jump_addr;
             24
@@ -898,15 +530,14 @@ impl<M: Memory> Cpu<M> {
     /// JP n16
     pub fn jp_n16(&mut self) -> u8 {
         let addr = self.fetch_imm16();
-        // println!("Jumping to {addr:#X}");
         self.regs.pc = addr;
         16
     }
 
     /// JP cc,n16
-    pub fn jp_cc_n16(&mut self, cc: CC) -> u8 {
+    pub fn jp_cc_n16(&mut self, cond: bool) -> u8 {
         let addr = self.fetch_imm16();
-        if self.check_cond(cc) {
+        if cond {
             self.regs.pc = addr;
             16
         } else {
@@ -925,9 +556,9 @@ impl<M: Memory> Cpu<M> {
     }
 
     /// JR cc,n16
-    pub fn jr_cc_e8(&mut self, cc: CC) -> u8 {
+    pub fn jr_cc_e8(&mut self, cond: bool) -> u8 {
         let offset = self.fetch_imm8() as i8;
-        if self.check_cond(cc) {
+        if cond {
             self.regs.pc = (self.regs.pc as i16 + offset as i16) as u16;
             12
         } else {
@@ -942,8 +573,8 @@ impl<M: Memory> Cpu<M> {
     }
 
     /// RET cc
-    pub fn ret_cc(&mut self, cc: CC) -> u8 {
-        if self.check_cond(cc) {
+    pub fn ret_cc(&mut self, cond: bool) -> u8 {
+        if cond {
             self.regs.pc = self.pop_u16();
             20
         } else {
@@ -959,7 +590,7 @@ impl<M: Memory> Cpu<M> {
     }
 
     /// RST vec
-    pub fn rst_vec(&mut self, vec: RstVec) -> u8 {
+    pub fn rst_vec(&mut self, vec: u8) -> u8 {
         self.push_u16(self.regs.pc);
         self.regs.pc = vec as u16;
         16
@@ -1094,10 +725,6 @@ impl<M: Memory> Cpu<M> {
         4
     }
 
-    pub fn nop(&self) -> u8 {
-        4
-    }
-
     /// Set carry flag.
     pub fn scf(&mut self) -> u8 {
         use Flag::{C, H, N};
@@ -1121,11 +748,8 @@ mod tests {
     static FAKE_ROM: [u8; 0x8000] = [0; 0x8000];
 
     use crate::{
-        cpu::{
-            register_file::{Flag, R8},
-            Cpu, ImeState,
-        },
-        mmu::{Memory, Mmu},
+        cpu::{register_file::Flag, Cpu, ImeState},
+        mmu::Mmu,
     };
 
     #[test]
@@ -1143,7 +767,7 @@ mod tests {
         // NOP
         // ...
         let mut cpu = Cpu::new(Mmu::new(&program), false);
-        cpu.mmu.set_not_in_boot_rom();
+        cpu.mmu.in_boot_rom = false;
         assert_eq!(cpu.ime, Disabled);
         cpu.step();
         // ime should still be false
@@ -1167,7 +791,7 @@ mod tests {
         // DI
         // NOP
         let mut cpu = Cpu::new(Mmu::new(&program), false);
-        cpu.mmu.set_not_in_boot_rom();
+        cpu.mmu.in_boot_rom = false;
         assert_eq!(cpu.ime, Disabled);
         cpu.step();
         // ime should be pending
@@ -1187,7 +811,7 @@ mod tests {
                 cpu.regs.set_flag(flag, init_flags);
             }
             cpu.regs.a = a;
-            cpu.sub_a_r8(R8::A);
+            cpu.execute(0x97);
             prop_assert_eq!(cpu.regs.a, 0);
             prop_assert_eq!(cpu.regs.flag(Z), true);
             prop_assert_eq!(cpu.regs.flag(N), true);
@@ -1203,7 +827,7 @@ mod tests {
                 cpu.regs.set_flag(flag, init_flags);
             }
             cpu.regs.a = a;
-            cpu.xor_a_r8(R8::A);
+            cpu.execute(0xAF);
             prop_assert_eq!(cpu.regs.a, 0);
             prop_assert_eq!(cpu.regs.flag(Z), true);
             prop_assert_eq!(cpu.regs.flag(N), false);
@@ -1219,7 +843,7 @@ mod tests {
                 cpu.regs.set_flag(flag, init_flags);
             }
             cpu.regs.a = a;
-            cpu.or_a_r8(R8::A);
+            cpu.execute(0xB7);
             prop_assert_eq!(cpu.regs.a, a);
             prop_assert_eq!(cpu.regs.flag(Z), a == 0);
             prop_assert_eq!(cpu.regs.flag(N), false);
@@ -1235,7 +859,7 @@ mod tests {
                 cpu.regs.set_flag(flag, init_flags);
             }
             cpu.regs.a = a;
-            cpu.and_a_r8(R8::A);
+            cpu.execute(0xA7);
             prop_assert_eq!(cpu.regs.a, a);
             prop_assert_eq!(cpu.regs.flag(Z), a==0);
             prop_assert_eq!(cpu.regs.flag(N), false);
@@ -1251,7 +875,7 @@ mod tests {
                 cpu.regs.set_flag(flag, init_flags);
             }
             cpu.regs.a = a;
-            cpu.cp_a_r8(R8::A);
+            cpu.execute(0xBF);
             prop_assert_eq!(cpu.regs.a, a);
             prop_assert_eq!(cpu.regs.flag(Z), true);
             prop_assert_eq!(cpu.regs.flag(N), true);

@@ -1,8 +1,8 @@
-use opcode::{RstVec, CC};
-use register_file::{Registers, R16, R8};
+use opcode::Operand8;
+use register_file::{Flag, Registers, R16};
 use serde::{Deserialize, Serialize};
 
-use crate::mmu::{InterruptKind, Memory};
+use crate::mmu::Memory;
 
 mod opcode;
 mod register_file;
@@ -52,34 +52,18 @@ impl<Mem: Memory> Cpu<Mem> {
     /// Returns the number of master clock cycles (at 4 MiHz) that the instruction takes.
     /// E.g. executing the `NOP` instruction will return 4
     pub fn step(&mut self) -> u8 {
-        let mut handled_interrupt = false;
-        if self.ime == ImeState::Enabled {
-            use InterruptKind::*;
-            for interrupt_kind in [Vblank, LcdStat, Serial, Timer, Joypad] {
-                if self.mmu.interrupts_requested().contains(interrupt_kind)
-                    && self.mmu.interrupts_enabled().contains(interrupt_kind)
-                {
-                    self.ime = ImeState::Disabled;
-                    self.is_halted = false;
-                    self.mmu.clear_requested_interrupt(interrupt_kind);
-                    self.push_u16(self.regs.pc);
-                    self.regs.pc = match interrupt_kind {
-                        Joypad => 0x60,
-                        Serial => 0x58,
-                        Timer => 0x50,
-                        LcdStat => 0x48,
-                        Vblank => 0x40,
-                    };
-                    self.mmu.step(20);
-                    handled_interrupt = true;
-                    break;
-                }
-            }
-        } else {
-            let pending_interrupts =
-                self.mmu.interrupts_requested() & self.mmu.interrupts_enabled();
-            if !pending_interrupts.is_empty() && self.is_halted {
-                self.is_halted = false;
+        let mut interrupt_cycles = 0;
+        let pending = self.mmu.interrupts_requested() & self.mmu.interrupts_enabled();
+        // Interrupts are declared, and so iterated, from highest to lowest priority.
+        if let Some(interrupt) = pending.iter().next() {
+            self.is_halted = false;
+            if self.ime == ImeState::Enabled {
+                self.ime = ImeState::Disabled;
+                self.mmu.clear_requested_interrupt(interrupt);
+                self.push_u16(self.regs.pc);
+                self.regs.pc = 0x40 + 8 * interrupt as u16;
+                self.mmu.step(20);
+                interrupt_cycles = 20;
             }
         }
 
@@ -100,7 +84,7 @@ impl<Mem: Memory> Cpu<Mem> {
             self.log_state();
             self.mmu.step(t_cycles);
 
-            t_cycles + if handled_interrupt { 20 } else { 0 }
+            t_cycles + interrupt_cycles
         }
     }
 
@@ -111,9 +95,19 @@ impl<Mem: Memory> Cpu<Mem> {
     /// While evaluating the opcode, `execute` will advance PC if the instruction consists of more bytes than just the opcode.
     /// ref: https://gbdev.io/gb-opcodes//optables/
     fn execute(&mut self, opcode: u8) -> u8 {
+        // Most opcodes have their operands in fixed bit positions:
+        // bits 0-2 and 3-5 select an 8-bit operand, and bits 4-5 a 16-bit register.
+        let src = Operand8::from_bits(opcode);
+        let dest = Operand8::from_bits(opcode >> 3);
+        let r16 = [R16::BC, R16::DE, R16::HL, R16::SP][(opcode >> 4 & 0b11) as usize];
+        let stack_r16 = [R16::BC, R16::DE, R16::HL, R16::AF][(opcode >> 4 & 0b11) as usize];
+        // Extra cycles for each access to memory through [HL]
+        let src_cycles = if src == Operand8::RefHl { 4 } else { 0 };
+        let dest_cycles = if dest == Operand8::RefHl { 4 } else { 0 };
+
         match opcode {
             // --- Misc / control instructions ---
-            0x00 => self.nop(),
+            0x00 => 4,
             0x10 => self.stop(),
             0x27 => self.daa(),
             0x37 => self.scf(),
@@ -123,432 +117,29 @@ impl<Mem: Memory> Cpu<Mem> {
             0xF3 => self.di(),
             0xFB => self.ei(),
             0xCB => {
-                let opcode = self.mmu.read_byte(self.regs.pc);
-                self.regs.pc = self.regs.pc.wrapping_add(1);
-                match opcode {
-                    // rlc
-                    0x00 => self.rlc_r8(R8::B),
-                    0x01 => self.rlc_r8(R8::C),
-                    0x02 => self.rlc_r8(R8::D),
-                    0x03 => self.rlc_r8(R8::E),
-                    0x04 => self.rlc_r8(R8::H),
-                    0x05 => self.rlc_r8(R8::L),
-                    0x06 => self.rlc_ref_hl(),
-                    0x07 => self.rlc_r8(R8::A),
-                    // rrc
-                    0x08 => self.rrc_r8(R8::B),
-                    0x09 => self.rrc_r8(R8::C),
-                    0x0A => self.rrc_r8(R8::D),
-                    0x0B => self.rrc_r8(R8::E),
-                    0x0C => self.rrc_r8(R8::H),
-                    0x0D => self.rrc_r8(R8::L),
-                    0x0E => self.rrc_ref_hl(),
-                    0x0F => self.rrc_r8(R8::A),
-                    // rl
-                    0x10 => self.rl_r8(R8::B),
-                    0x11 => self.rl_r8(R8::C),
-                    0x12 => self.rl_r8(R8::D),
-                    0x13 => self.rl_r8(R8::E),
-                    0x14 => self.rl_r8(R8::H),
-                    0x15 => self.rl_r8(R8::L),
-                    0x16 => self.rl_ref_hl(),
-                    0x17 => self.rl_r8(R8::A),
-                    // rr
-                    0x18 => self.rr_r8(R8::B),
-                    0x19 => self.rr_r8(R8::C),
-                    0x1A => self.rr_r8(R8::D),
-                    0x1B => self.rr_r8(R8::E),
-                    0x1C => self.rr_r8(R8::H),
-                    0x1D => self.rr_r8(R8::L),
-                    0x1E => self.rr_ref_hl(),
-                    0x1F => self.rr_r8(R8::A),
-                    // sla
-                    0x20 => self.sla_r8(R8::B),
-                    0x21 => self.sla_r8(R8::C),
-                    0x22 => self.sla_r8(R8::D),
-                    0x23 => self.sla_r8(R8::E),
-                    0x24 => self.sla_r8(R8::H),
-                    0x25 => self.sla_r8(R8::L),
-                    0x26 => self.sla_ref_hl(),
-                    0x27 => self.sla_r8(R8::A),
-                    // sra
-                    0x28 => self.sra_r8(R8::B),
-                    0x29 => self.sra_r8(R8::C),
-                    0x2A => self.sra_r8(R8::D),
-                    0x2B => self.sra_r8(R8::E),
-                    0x2C => self.sra_r8(R8::H),
-                    0x2D => self.sra_r8(R8::L),
-                    0x2E => self.sra_ref_hl(),
-                    0x2F => self.sra_r8(R8::A),
-                    // swap
-                    0x30 => self.swap_r8(R8::B),
-                    0x31 => self.swap_r8(R8::C),
-                    0x32 => self.swap_r8(R8::D),
-                    0x33 => self.swap_r8(R8::E),
-                    0x34 => self.swap_r8(R8::H),
-                    0x35 => self.swap_r8(R8::L),
-                    0x36 => self.swap_ref_hl(),
-                    0x37 => self.swap_r8(R8::A),
-                    // srl
-                    0x38 => self.srl_r8(R8::B),
-                    0x39 => self.srl_r8(R8::C),
-                    0x3A => self.srl_r8(R8::D),
-                    0x3B => self.srl_r8(R8::E),
-                    0x3C => self.srl_r8(R8::H),
-                    0x3D => self.srl_r8(R8::L),
-                    0x3E => self.srl_ref_hl(),
-                    0x3F => self.srl_r8(R8::A),
-                    // bit
-                    0x40 => self.bit_u3_r8(0, R8::B),
-                    0x41 => self.bit_u3_r8(0, R8::C),
-                    0x42 => self.bit_u3_r8(0, R8::D),
-                    0x43 => self.bit_u3_r8(0, R8::E),
-                    0x44 => self.bit_u3_r8(0, R8::H),
-                    0x45 => self.bit_u3_r8(0, R8::L),
-                    0x46 => self.bit_u3_ref_hl(0),
-                    0x47 => self.bit_u3_r8(0, R8::A),
-                    0x48 => self.bit_u3_r8(1, R8::B),
-                    0x49 => self.bit_u3_r8(1, R8::C),
-                    0x4A => self.bit_u3_r8(1, R8::D),
-                    0x4B => self.bit_u3_r8(1, R8::E),
-                    0x4C => self.bit_u3_r8(1, R8::H),
-                    0x4D => self.bit_u3_r8(1, R8::L),
-                    0x4E => self.bit_u3_ref_hl(1),
-                    0x4F => self.bit_u3_r8(1, R8::A),
-                    0x50 => self.bit_u3_r8(2, R8::B),
-                    0x51 => self.bit_u3_r8(2, R8::C),
-                    0x52 => self.bit_u3_r8(2, R8::D),
-                    0x53 => self.bit_u3_r8(2, R8::E),
-                    0x54 => self.bit_u3_r8(2, R8::H),
-                    0x55 => self.bit_u3_r8(2, R8::L),
-                    0x56 => self.bit_u3_ref_hl(2),
-                    0x57 => self.bit_u3_r8(2, R8::A),
-                    0x58 => self.bit_u3_r8(3, R8::B),
-                    0x59 => self.bit_u3_r8(3, R8::C),
-                    0x5A => self.bit_u3_r8(3, R8::D),
-                    0x5B => self.bit_u3_r8(3, R8::E),
-                    0x5C => self.bit_u3_r8(3, R8::H),
-                    0x5D => self.bit_u3_r8(3, R8::L),
-                    0x5E => self.bit_u3_ref_hl(3),
-                    0x5F => self.bit_u3_r8(3, R8::A),
-                    0x60 => self.bit_u3_r8(4, R8::B),
-                    0x61 => self.bit_u3_r8(4, R8::C),
-                    0x62 => self.bit_u3_r8(4, R8::D),
-                    0x63 => self.bit_u3_r8(4, R8::E),
-                    0x64 => self.bit_u3_r8(4, R8::H),
-                    0x65 => self.bit_u3_r8(4, R8::L),
-                    0x66 => self.bit_u3_ref_hl(4),
-                    0x67 => self.bit_u3_r8(4, R8::A),
-                    0x68 => self.bit_u3_r8(5, R8::B),
-                    0x69 => self.bit_u3_r8(5, R8::C),
-                    0x6A => self.bit_u3_r8(5, R8::D),
-                    0x6B => self.bit_u3_r8(5, R8::E),
-                    0x6C => self.bit_u3_r8(5, R8::H),
-                    0x6D => self.bit_u3_r8(5, R8::L),
-                    0x6E => self.bit_u3_ref_hl(5),
-                    0x6F => self.bit_u3_r8(5, R8::A),
-                    0x70 => self.bit_u3_r8(6, R8::B),
-                    0x71 => self.bit_u3_r8(6, R8::C),
-                    0x72 => self.bit_u3_r8(6, R8::D),
-                    0x73 => self.bit_u3_r8(6, R8::E),
-                    0x74 => self.bit_u3_r8(6, R8::H),
-                    0x75 => self.bit_u3_r8(6, R8::L),
-                    0x76 => self.bit_u3_ref_hl(6),
-                    0x77 => self.bit_u3_r8(6, R8::A),
-                    0x78 => self.bit_u3_r8(7, R8::B),
-                    0x79 => self.bit_u3_r8(7, R8::C),
-                    0x7A => self.bit_u3_r8(7, R8::D),
-                    0x7B => self.bit_u3_r8(7, R8::E),
-                    0x7C => self.bit_u3_r8(7, R8::H),
-                    0x7D => self.bit_u3_r8(7, R8::L),
-                    0x7E => self.bit_u3_ref_hl(7),
-                    0x7F => self.bit_u3_r8(7, R8::A),
-
-                    // res
-                    0x80 => self.res_u3_r8(0, R8::B),
-                    0x81 => self.res_u3_r8(0, R8::C),
-                    0x82 => self.res_u3_r8(0, R8::D),
-                    0x83 => self.res_u3_r8(0, R8::E),
-                    0x84 => self.res_u3_r8(0, R8::H),
-                    0x85 => self.res_u3_r8(0, R8::L),
-                    0x86 => self.res_u3_ref_hl(0),
-                    0x87 => self.res_u3_r8(0, R8::A),
-                    0x88 => self.res_u3_r8(1, R8::B),
-                    0x89 => self.res_u3_r8(1, R8::C),
-                    0x8A => self.res_u3_r8(1, R8::D),
-                    0x8B => self.res_u3_r8(1, R8::E),
-                    0x8C => self.res_u3_r8(1, R8::H),
-                    0x8D => self.res_u3_r8(1, R8::L),
-                    0x8E => self.res_u3_ref_hl(1),
-                    0x8F => self.res_u3_r8(1, R8::A),
-                    0x90 => self.res_u3_r8(2, R8::B),
-                    0x91 => self.res_u3_r8(2, R8::C),
-                    0x92 => self.res_u3_r8(2, R8::D),
-                    0x93 => self.res_u3_r8(2, R8::E),
-                    0x94 => self.res_u3_r8(2, R8::H),
-                    0x95 => self.res_u3_r8(2, R8::L),
-                    0x96 => self.res_u3_ref_hl(2),
-                    0x97 => self.res_u3_r8(2, R8::A),
-                    0x98 => self.res_u3_r8(3, R8::B),
-                    0x99 => self.res_u3_r8(3, R8::C),
-                    0x9A => self.res_u3_r8(3, R8::D),
-                    0x9B => self.res_u3_r8(3, R8::E),
-                    0x9C => self.res_u3_r8(3, R8::H),
-                    0x9D => self.res_u3_r8(3, R8::L),
-                    0x9E => self.res_u3_ref_hl(3),
-                    0x9F => self.res_u3_r8(3, R8::A),
-                    0xA0 => self.res_u3_r8(4, R8::B),
-                    0xA1 => self.res_u3_r8(4, R8::C),
-                    0xA2 => self.res_u3_r8(4, R8::D),
-                    0xA3 => self.res_u3_r8(4, R8::E),
-                    0xA4 => self.res_u3_r8(4, R8::H),
-                    0xA5 => self.res_u3_r8(4, R8::L),
-                    0xA6 => self.res_u3_ref_hl(4),
-                    0xA7 => self.res_u3_r8(4, R8::A),
-                    0xA8 => self.res_u3_r8(5, R8::B),
-                    0xA9 => self.res_u3_r8(5, R8::C),
-                    0xAA => self.res_u3_r8(5, R8::D),
-                    0xAB => self.res_u3_r8(5, R8::E),
-                    0xAC => self.res_u3_r8(5, R8::H),
-                    0xAD => self.res_u3_r8(5, R8::L),
-                    0xAE => self.res_u3_ref_hl(5),
-                    0xAF => self.res_u3_r8(5, R8::A),
-                    0xB0 => self.res_u3_r8(6, R8::B),
-                    0xB1 => self.res_u3_r8(6, R8::C),
-                    0xB2 => self.res_u3_r8(6, R8::D),
-                    0xB3 => self.res_u3_r8(6, R8::E),
-                    0xB4 => self.res_u3_r8(6, R8::H),
-                    0xB5 => self.res_u3_r8(6, R8::L),
-                    0xB6 => self.res_u3_ref_hl(6),
-                    0xB7 => self.res_u3_r8(6, R8::A),
-                    0xB8 => self.res_u3_r8(7, R8::B),
-                    0xB9 => self.res_u3_r8(7, R8::C),
-                    0xBA => self.res_u3_r8(7, R8::D),
-                    0xBB => self.res_u3_r8(7, R8::E),
-                    0xBC => self.res_u3_r8(7, R8::H),
-                    0xBD => self.res_u3_r8(7, R8::L),
-                    0xBE => self.res_u3_ref_hl(7),
-                    0xBF => self.res_u3_r8(7, R8::A),
-
-                    // set
-                    0xC0 => self.set_u3_r8(0, R8::B),
-                    0xC1 => self.set_u3_r8(0, R8::C),
-                    0xC2 => self.set_u3_r8(0, R8::D),
-                    0xC3 => self.set_u3_r8(0, R8::E),
-                    0xC4 => self.set_u3_r8(0, R8::H),
-                    0xC5 => self.set_u3_r8(0, R8::L),
-                    0xC6 => self.set_u3_ref_hl(0),
-                    0xC7 => self.set_u3_r8(0, R8::A),
-                    0xC8 => self.set_u3_r8(1, R8::B),
-                    0xC9 => self.set_u3_r8(1, R8::C),
-                    0xCA => self.set_u3_r8(1, R8::D),
-                    0xCB => self.set_u3_r8(1, R8::E),
-                    0xCC => self.set_u3_r8(1, R8::H),
-                    0xCD => self.set_u3_r8(1, R8::L),
-                    0xCE => self.set_u3_ref_hl(1),
-                    0xCF => self.set_u3_r8(1, R8::A),
-                    0xD0 => self.set_u3_r8(2, R8::B),
-                    0xD1 => self.set_u3_r8(2, R8::C),
-                    0xD2 => self.set_u3_r8(2, R8::D),
-                    0xD3 => self.set_u3_r8(2, R8::E),
-                    0xD4 => self.set_u3_r8(2, R8::H),
-                    0xD5 => self.set_u3_r8(2, R8::L),
-                    0xD6 => self.set_u3_ref_hl(2),
-                    0xD7 => self.set_u3_r8(2, R8::A),
-                    0xD8 => self.set_u3_r8(3, R8::B),
-                    0xD9 => self.set_u3_r8(3, R8::C),
-                    0xDA => self.set_u3_r8(3, R8::D),
-                    0xDB => self.set_u3_r8(3, R8::E),
-                    0xDC => self.set_u3_r8(3, R8::H),
-                    0xDD => self.set_u3_r8(3, R8::L),
-                    0xDE => self.set_u3_ref_hl(3),
-                    0xDF => self.set_u3_r8(3, R8::A),
-                    0xE0 => self.set_u3_r8(4, R8::B),
-                    0xE1 => self.set_u3_r8(4, R8::C),
-                    0xE2 => self.set_u3_r8(4, R8::D),
-                    0xE3 => self.set_u3_r8(4, R8::E),
-                    0xE4 => self.set_u3_r8(4, R8::H),
-                    0xE5 => self.set_u3_r8(4, R8::L),
-                    0xE6 => self.set_u3_ref_hl(4),
-                    0xE7 => self.set_u3_r8(4, R8::A),
-                    0xE8 => self.set_u3_r8(5, R8::B),
-                    0xE9 => self.set_u3_r8(5, R8::C),
-                    0xEA => self.set_u3_r8(5, R8::D),
-                    0xEB => self.set_u3_r8(5, R8::E),
-                    0xEC => self.set_u3_r8(5, R8::H),
-                    0xED => self.set_u3_r8(5, R8::L),
-                    0xEE => self.set_u3_ref_hl(5),
-                    0xEF => self.set_u3_r8(5, R8::A),
-                    0xF0 => self.set_u3_r8(6, R8::B),
-                    0xF1 => self.set_u3_r8(6, R8::C),
-                    0xF2 => self.set_u3_r8(6, R8::D),
-                    0xF3 => self.set_u3_r8(6, R8::E),
-                    0xF4 => self.set_u3_r8(6, R8::H),
-                    0xF5 => self.set_u3_r8(6, R8::L),
-                    0xF6 => self.set_u3_ref_hl(6),
-                    0xF7 => self.set_u3_r8(6, R8::A),
-                    0xF8 => self.set_u3_r8(7, R8::B),
-                    0xF9 => self.set_u3_r8(7, R8::C),
-                    0xFA => self.set_u3_r8(7, R8::D),
-                    0xFB => self.set_u3_r8(7, R8::E),
-                    0xFC => self.set_u3_r8(7, R8::H),
-                    0xFD => self.set_u3_r8(7, R8::L),
-                    0xFE => self.set_u3_ref_hl(7),
-                    0xFF => self.set_u3_r8(7, R8::A),
-                }
+                let opcode = self.fetch_imm8();
+                self.execute_cb(opcode)
             }
 
-            // --- Jumps/calls ---
-            // relative jump
-            0x18 => self.jr_e8(),
-            0x20 => self.jr_cc_e8(CC::NZ),
-            0x30 => self.jr_cc_e8(CC::NC),
-            0x28 => self.jr_cc_e8(CC::Z),
-            0x38 => self.jr_cc_e8(CC::C),
-            // return
-            0xC0 => self.ret_cc(CC::NZ),
-            0xD0 => self.ret_cc(CC::NC),
-            0xC8 => self.ret_cc(CC::Z),
-            0xD8 => self.ret_cc(CC::C),
-            0xC9 => self.ret(),
-            0xD9 => self.reti(),
-            // conditional jump to addr
-            0xC2 => self.jp_cc_n16(CC::NZ),
-            0xD2 => self.jp_cc_n16(CC::NC),
-            0xCA => self.jp_cc_n16(CC::Z),
-            0xDA => self.jp_cc_n16(CC::C),
-            // unconditional jump
-            0xC3 => self.jp_n16(),
-            0xE9 => self.jp_hl(),
-            // call
-            0xC4 => self.call_cc_n16(CC::NZ),
-            0xD4 => self.call_cc_n16(CC::NC),
-            0xCC => self.call_cc_n16(CC::Z),
-            0xDC => self.call_cc_n16(CC::C),
-            0xCD => self.call_n16(),
-            // call address vec
-            0xC7 => self.rst_vec(RstVec::X00),
-            0xD7 => self.rst_vec(RstVec::X10),
-            0xE7 => self.rst_vec(RstVec::X20),
-            0xF7 => self.rst_vec(RstVec::X30),
-            0xCF => self.rst_vec(RstVec::X08),
-            0xDF => self.rst_vec(RstVec::X18),
-            0xEF => self.rst_vec(RstVec::X28),
-            0xFF => self.rst_vec(RstVec::X38),
-
-            // --- 16-bit load instructions ---
-            // Load 16 bit register from memory
-            0x01 => self.ld_r16_n16(R16::BC),
-            0x11 => self.ld_r16_n16(R16::DE),
-            0x21 => self.ld_r16_n16(R16::HL),
-            0x31 => self.ld_r16_n16(R16::SP),
-            // stack pop
-            0xC1 => self.pop_r16(R16::BC),
-            0xD1 => self.pop_r16(R16::DE),
-            0xE1 => self.pop_r16(R16::HL),
-            0xF1 => self.pop_r16(R16::AF),
-            // stack push
-            0xC5 => self.push_r16(R16::BC),
-            0xD5 => self.push_r16(R16::DE),
-            0xE5 => self.push_r16(R16::HL),
-            0xF5 => self.push_r16(R16::AF),
-            // misc
-            0x08 => self.ld_n16_sp(),
-            0xF8 => self.ld_hl_sp_e8(),
-            0xF9 => self.ld_sp_hl(),
-
             // --- 8-bit load instructions ---
-            // Write A to memory
-            0x02 => self.ld_ref_r16_a(R16::BC),
-            0x12 => self.ld_ref_r16_a(R16::DE),
+            // LD r8,n8
+            0x06 | 0x0E | 0x16 | 0x1E | 0x26 | 0x2E | 0x36 | 0x3E => {
+                let imm = self.fetch_imm8();
+                self.write_operand(dest, imm);
+                8 + dest_cycles
+            }
+            // LD r8,r8
+            0x40..=0x7F => {
+                let val = self.read_operand(src);
+                self.write_operand(dest, val);
+                4 + src_cycles + dest_cycles
+            }
+            0x02 | 0x12 => self.ld_ref_r16_a(r16),
+            0x0A | 0x1A => self.ld_a_ref_r16(r16),
             0x22 => self.ld_ref_hli_a(),
             0x32 => self.ld_ref_hld_a(),
-            // Load 8-bit immediate into register
-            0x06 => self.ld_r8_n8(R8::B),
-            0x16 => self.ld_r8_n8(R8::D),
-            0x26 => self.ld_r8_n8(R8::H),
-            0x36 => self.ld_ref_hl_n8(),
-            0x0E => self.ld_r8_n8(R8::C),
-            0x1E => self.ld_r8_n8(R8::E),
-            0x2E => self.ld_r8_n8(R8::L),
-            0x3E => self.ld_r8_n8(R8::A),
-            // Load A from memory
-            0x0A => self.ld_a_ref_r16(R16::BC),
-            0x1A => self.ld_a_ref_r16(R16::DE),
             0x2A => self.ld_a_ref_hli(),
             0x3A => self.ld_a_ref_hld(),
-            // Load into register B
-            0x40 => self.ld_r8_r8(R8::B, R8::B),
-            0x41 => self.ld_r8_r8(R8::B, R8::C),
-            0x42 => self.ld_r8_r8(R8::B, R8::D),
-            0x43 => self.ld_r8_r8(R8::B, R8::E),
-            0x44 => self.ld_r8_r8(R8::B, R8::H),
-            0x45 => self.ld_r8_r8(R8::B, R8::L),
-            0x46 => self.ld_r8_ref_hl(R8::B),
-            0x47 => self.ld_r8_r8(R8::B, R8::A),
-            // Load into register C
-            0x48 => self.ld_r8_r8(R8::C, R8::B),
-            0x49 => self.ld_r8_r8(R8::C, R8::C),
-            0x4A => self.ld_r8_r8(R8::C, R8::D),
-            0x4B => self.ld_r8_r8(R8::C, R8::E),
-            0x4C => self.ld_r8_r8(R8::C, R8::H),
-            0x4D => self.ld_r8_r8(R8::C, R8::L),
-            0x4E => self.ld_r8_ref_hl(R8::C),
-            0x4F => self.ld_r8_r8(R8::C, R8::A),
-            // Load into register D
-            0x50 => self.ld_r8_r8(R8::D, R8::B),
-            0x51 => self.ld_r8_r8(R8::D, R8::C),
-            0x52 => self.ld_r8_r8(R8::D, R8::D),
-            0x53 => self.ld_r8_r8(R8::D, R8::E),
-            0x54 => self.ld_r8_r8(R8::D, R8::H),
-            0x55 => self.ld_r8_r8(R8::D, R8::L),
-            0x56 => self.ld_r8_ref_hl(R8::D),
-            0x57 => self.ld_r8_r8(R8::D, R8::A),
-            // Load into register E
-            0x58 => self.ld_r8_r8(R8::E, R8::B),
-            0x59 => self.ld_r8_r8(R8::E, R8::C),
-            0x5A => self.ld_r8_r8(R8::E, R8::D),
-            0x5B => self.ld_r8_r8(R8::E, R8::E),
-            0x5C => self.ld_r8_r8(R8::E, R8::H),
-            0x5D => self.ld_r8_r8(R8::E, R8::L),
-            0x5E => self.ld_r8_ref_hl(R8::E),
-            0x5F => self.ld_r8_r8(R8::E, R8::A),
-            // Load into register H
-            0x60 => self.ld_r8_r8(R8::H, R8::B),
-            0x61 => self.ld_r8_r8(R8::H, R8::C),
-            0x62 => self.ld_r8_r8(R8::H, R8::D),
-            0x63 => self.ld_r8_r8(R8::H, R8::E),
-            0x64 => self.ld_r8_r8(R8::H, R8::H),
-            0x65 => self.ld_r8_r8(R8::H, R8::L),
-            0x66 => self.ld_r8_ref_hl(R8::H),
-            0x67 => self.ld_r8_r8(R8::H, R8::A),
-            // Load into register L
-            0x68 => self.ld_r8_r8(R8::L, R8::B),
-            0x69 => self.ld_r8_r8(R8::L, R8::C),
-            0x6A => self.ld_r8_r8(R8::L, R8::D),
-            0x6B => self.ld_r8_r8(R8::L, R8::E),
-            0x6C => self.ld_r8_r8(R8::L, R8::H),
-            0x6D => self.ld_r8_r8(R8::L, R8::L),
-            0x6E => self.ld_r8_ref_hl(R8::L),
-            0x6F => self.ld_r8_r8(R8::L, R8::A),
-            // Load into register A
-            0x78 => self.ld_r8_r8(R8::A, R8::B),
-            0x79 => self.ld_r8_r8(R8::A, R8::C),
-            0x7A => self.ld_r8_r8(R8::A, R8::D),
-            0x7B => self.ld_r8_r8(R8::A, R8::E),
-            0x7C => self.ld_r8_r8(R8::A, R8::H),
-            0x7D => self.ld_r8_r8(R8::A, R8::L),
-            0x7E => self.ld_r8_ref_hl(R8::A),
-            0x7F => self.ld_r8_r8(R8::A, R8::A),
-            // Load into [HL]
-            0x70 => self.ld_ref_hl_r8(R8::B),
-            0x71 => self.ld_ref_hl_r8(R8::C),
-            0x72 => self.ld_ref_hl_r8(R8::D),
-            0x73 => self.ld_ref_hl_r8(R8::E),
-            0x74 => self.ld_ref_hl_r8(R8::H),
-            0x75 => self.ld_ref_hl_r8(R8::L),
-            0x77 => self.ld_ref_hl_r8(R8::A),
-            // special loads
             0xE0 => self.ldh_ref_a8_a(),
             0xF0 => self.ldh_a_ref_a8(),
             0xE2 => self.ldh_ref_c_a(),
@@ -556,136 +147,93 @@ impl<Mem: Memory> Cpu<Mem> {
             0xEA => self.ld_ref_n16_a(),
             0xFA => self.ld_a_ref_n16(),
 
-            // --- 16-bit arithmetic/logical instructions ---
-            // increment
-            0x03 => self.inc_r16(R16::BC),
-            0x13 => self.inc_r16(R16::DE),
-            0x23 => self.inc_r16(R16::HL),
-            0x33 => self.inc_r16(R16::SP),
-            // decrement
-            0x0B => self.dec_r16(R16::BC),
-            0x1B => self.dec_r16(R16::DE),
-            0x2B => self.dec_r16(R16::HL),
-            0x3B => self.dec_r16(R16::SP),
-            // adds to HL
-            0x09 => self.add_hl_r16(R16::BC),
-            0x19 => self.add_hl_r16(R16::DE),
-            0x29 => self.add_hl_r16(R16::HL),
-            0x39 => self.add_hl_r16(R16::SP),
-            // add to sp
-            0xE8 => self.add_sp_e8(),
-
             // --- 8-bit arithmetic/logical instructions ---
-            // increment
-            0x04 => self.inc_r8(R8::B),
-            0x14 => self.inc_r8(R8::D),
-            0x24 => self.inc_r8(R8::H),
-            0x34 => self.inc_ref_hl(),
-            0x0C => self.inc_r8(R8::C),
-            0x1C => self.inc_r8(R8::E),
-            0x2C => self.inc_r8(R8::L),
-            0x3C => self.inc_r8(R8::A),
-            // decrement
-            0x05 => self.dec_r8(R8::B),
-            0x15 => self.dec_r8(R8::D),
-            0x25 => self.dec_r8(R8::H),
-            0x35 => self.dec_ref_hl(),
-            0x0D => self.dec_r8(R8::C),
-            0x1D => self.dec_r8(R8::E),
-            0x2D => self.dec_r8(R8::L),
-            0x3D => self.dec_r8(R8::A),
-            // add
-            0x80 => self.add_a_r8(R8::B),
-            0x81 => self.add_a_r8(R8::C),
-            0x82 => self.add_a_r8(R8::D),
-            0x83 => self.add_a_r8(R8::E),
-            0x84 => self.add_a_r8(R8::H),
-            0x85 => self.add_a_r8(R8::L),
-            0x86 => self.add_a_ref_hl(),
-            0x87 => self.add_a_r8(R8::A),
-            // adc
-            0x88 => self.adc_a_r8(R8::B),
-            0x89 => self.adc_a_r8(R8::C),
-            0x8A => self.adc_a_r8(R8::D),
-            0x8B => self.adc_a_r8(R8::E),
-            0x8C => self.adc_a_r8(R8::H),
-            0x8D => self.adc_a_r8(R8::L),
-            0x8E => self.adc_a_ref_hl(),
-            0x8F => self.adc_a_r8(R8::A),
-            // sub
-            0x90 => self.sub_a_r8(R8::B),
-            0x91 => self.sub_a_r8(R8::C),
-            0x92 => self.sub_a_r8(R8::D),
-            0x93 => self.sub_a_r8(R8::E),
-            0x94 => self.sub_a_r8(R8::H),
-            0x95 => self.sub_a_r8(R8::L),
-            0x96 => self.sub_a_ref_hl(),
-            0x97 => self.sub_a_r8(R8::A),
-            // sbc
-            0x98 => self.sbc_a_r8(R8::B),
-            0x99 => self.sbc_a_r8(R8::C),
-            0x9A => self.sbc_a_r8(R8::D),
-            0x9B => self.sbc_a_r8(R8::E),
-            0x9C => self.sbc_a_r8(R8::H),
-            0x9D => self.sbc_a_r8(R8::L),
-            0x9E => self.sbc_a_ref_hl(),
-            0x9F => self.sbc_a_r8(R8::A),
-            // and
-            0xA0 => self.and_a_r8(R8::B),
-            0xA1 => self.and_a_r8(R8::C),
-            0xA2 => self.and_a_r8(R8::D),
-            0xA3 => self.and_a_r8(R8::E),
-            0xA4 => self.and_a_r8(R8::H),
-            0xA5 => self.and_a_r8(R8::L),
-            0xA6 => self.and_a_ref_hl(),
-            0xA7 => self.and_a_r8(R8::A),
-            // xor
-            0xA8 => self.xor_a_r8(R8::B),
-            0xA9 => self.xor_a_r8(R8::C),
-            0xAA => self.xor_a_r8(R8::D),
-            0xAB => self.xor_a_r8(R8::E),
-            0xAC => self.xor_a_r8(R8::H),
-            0xAD => self.xor_a_r8(R8::L),
-            0xAE => self.xor_a_ref_hl(),
-            0xAF => self.xor_a_r8(R8::A),
-            // or
-            0xB0 => self.or_a_r8(R8::B),
-            0xB1 => self.or_a_r8(R8::C),
-            0xB2 => self.or_a_r8(R8::D),
-            0xB3 => self.or_a_r8(R8::E),
-            0xB4 => self.or_a_r8(R8::H),
-            0xB5 => self.or_a_r8(R8::L),
-            0xB6 => self.or_a_ref_hl(),
-            0xB7 => self.or_a_r8(R8::A),
-            // cp
-            0xB8 => self.cp_a_r8(R8::B),
-            0xB9 => self.cp_a_r8(R8::C),
-            0xBA => self.cp_a_r8(R8::D),
-            0xBB => self.cp_a_r8(R8::E),
-            0xBC => self.cp_a_r8(R8::H),
-            0xBD => self.cp_a_r8(R8::L),
-            0xBE => self.cp_a_ref_hl(),
-            0xBF => self.cp_a_r8(R8::A),
-            // Operations with immediate operand
-            0xC6 => self.add_a_n8(),
-            0xD6 => self.sub_a_n8(),
-            0xE6 => self.and_a_n8(),
-            0xF6 => self.or_a_n8(),
-            0xCE => self.adc_a_n8(),
-            0xDE => self.sbc_a_n8(),
-            0xEE => self.xor_a_n8(),
-            0xFE => self.cp_a_n8(),
+            // INC r8
+            0x04 | 0x0C | 0x14 | 0x1C | 0x24 | 0x2C | 0x34 | 0x3C => {
+                let val = self.read_operand(dest);
+                let result = self.alu_inc(val);
+                self.write_operand(dest, result);
+                4 + 2 * dest_cycles
+            }
+            // DEC r8
+            0x05 | 0x0D | 0x15 | 0x1D | 0x25 | 0x2D | 0x35 | 0x3D => {
+                let val = self.read_operand(dest);
+                let result = self.alu_dec(val);
+                self.write_operand(dest, result);
+                4 + 2 * dest_cycles
+            }
+            // ADD, ADC, SUB, SBC, AND, XOR, OR, CP A,r8
+            0x80..=0xBF => {
+                let val = self.read_operand(src);
+                self.alu(opcode >> 3, val);
+                4 + src_cycles
+            }
+            // The same operations with an immediate operand
+            0xC6 | 0xCE | 0xD6 | 0xDE | 0xE6 | 0xEE | 0xF6 | 0xFE => {
+                let imm = self.fetch_imm8();
+                self.alu(opcode >> 3, imm);
+                8
+            }
+            // RLCA, RRCA, RLA, RRA. Unlike the CB versions, these always clear Z.
+            0x07 | 0x0F | 0x17 | 0x1F => {
+                self.regs.a = self.alu_shift(opcode >> 3, self.regs.a);
+                self.regs.set_flag(Flag::Z, false);
+                4
+            }
 
-            // --- 8-bit shift, rotate and bit instructions ---
-            // rotate accumulator register
-            0x07 => self.rlca(),
-            0x17 => self.rla(),
-            0x0F => self.rrca(),
-            0x1F => self.rra(),
+            // --- 16-bit instructions ---
+            0x01 | 0x11 | 0x21 | 0x31 => self.ld_r16_n16(r16),
+            0x03 | 0x13 | 0x23 | 0x33 => self.inc_r16(r16),
+            0x0B | 0x1B | 0x2B | 0x3B => self.dec_r16(r16),
+            0x09 | 0x19 | 0x29 | 0x39 => self.add_hl_r16(r16),
+            0xC1 | 0xD1 | 0xE1 | 0xF1 => self.pop_r16(stack_r16),
+            0xC5 | 0xD5 | 0xE5 | 0xF5 => self.push_r16(stack_r16),
+            0x08 => self.ld_n16_sp(),
+            0xE8 => self.add_sp_e8(),
+            0xF8 => self.ld_hl_sp_e8(),
+            0xF9 => self.ld_sp_hl(),
+
+            // --- Jumps/calls ---
+            0x18 => self.jr_e8(),
+            0xC9 => self.ret(),
+            0xD9 => self.reti(),
+            0xC3 => self.jp_n16(),
+            0xE9 => self.jp_hl(),
+            0xCD => self.call_n16(),
+            0x20 | 0x28 | 0x30 | 0x38 => self.jr_cc_e8(self.condition(opcode)),
+            0xC0 | 0xC8 | 0xD0 | 0xD8 => self.ret_cc(self.condition(opcode)),
+            0xC2 | 0xCA | 0xD2 | 0xDA => self.jp_cc_n16(self.condition(opcode)),
+            0xC4 | 0xCC | 0xD4 | 0xDC => self.call_cc_n16(self.condition(opcode)),
+            // The call address is the opcode with bits 0-2, 6 and 7 cleared
+            0xC7 | 0xCF | 0xD7 | 0xDF | 0xE7 | 0xEF | 0xF7 | 0xFF => self.rst_vec(opcode & 0x38),
 
             0xD3 | 0xDB | 0xDD | 0xE3 | 0xE4 | 0xEB | 0xEC | 0xED | 0xF4 | 0xFC | 0xFD => {
                 panic!("Instruction {opcode:X} is not supported on the game boy")
             }
+        }
+    }
+
+    /// Execute an opcode that follows the 0xCB prefix.
+    ///
+    /// Bits 6-7 select the operation, bits 3-5 the bit number or shift, and bits 0-2 the operand.
+    fn execute_cb(&mut self, opcode: u8) -> u8 {
+        let operand = Operand8::from_bits(opcode);
+        let bit = opcode >> 3 & 0b111;
+        let val = self.read_operand(operand);
+        let result = match opcode >> 6 {
+            0b00 => self.alu_shift(bit, val),
+            0b01 => {
+                self.test_bit_u3(bit, val);
+                return if operand == Operand8::RefHl { 12 } else { 8 };
+            }
+            0b10 => val & !(1 << bit),
+            _ => val | 1 << bit,
+        };
+        self.write_operand(operand, result);
+        if operand == Operand8::RefHl {
+            16
+        } else {
+            8
         }
     }
 }
@@ -695,7 +243,7 @@ mod test {
     use crate::mmu::{Memory, Mmu};
     use serde_big_array::BigArray;
 
-    use super::Cpu;
+    use super::{Cpu, ImeState};
     use enumset::EnumSet;
     use serde::{Deserialize, Serialize};
     use std::{
@@ -715,6 +263,32 @@ mod test {
             cpu.step();
         }
         panic!("boot ROM did not reach $0100");
+    }
+
+    /// Pending interrupts are handled one at a time, in order of priority.
+    #[test]
+    fn interrupt_priority() {
+        use crate::mmu::InterruptKind::{self, *};
+        let mut cpu = Cpu::new(Mmu::new(&[0; 0x8000]), false);
+        cpu.mmu.in_boot_rom = false;
+        cpu.regs.sp = 0xFFFE;
+        cpu.mmu.interrupts_enabled = EnumSet::all();
+        cpu.mmu.interrupts_requested = EnumSet::all();
+        for (kind, vector) in [
+            (Vblank, 0x40),
+            (LcdStat, 0x48),
+            (Timer, 0x50),
+            (Serial, 0x58),
+            (Joypad, 0x60),
+        ] {
+            cpu.ime = ImeState::Enabled;
+            let mut left: EnumSet<InterruptKind> = cpu.mmu.interrupts_requested;
+            left.remove(kind);
+            cpu.step();
+            // The step also runs the NOP at the start of the handler.
+            assert_eq!(cpu.regs.pc, vector + 1, "{kind:?}");
+            assert_eq!(cpu.mmu.interrupts_requested, left);
+        }
     }
 
     #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -779,26 +353,6 @@ mod test {
             EnumSet::empty()
         }
         fn clear_requested_interrupt(&mut self, _interrupt: crate::mmu::InterruptKind) {
-            unimplemented!()
-        }
-        fn pressed_buttons(&self) -> enumset::EnumSet<crate::joypad::Button> {
-            unimplemented!()
-        }
-        fn set_pressed_buttons(&mut self, _buttons: enumset::EnumSet<crate::joypad::Button>) {
-            unimplemented!()
-        }
-        fn in_boot_rom(&self) -> bool {
-            unimplemented!()
-        }
-        fn set_not_in_boot_rom(&mut self) {
-            unimplemented!()
-        }
-
-        fn ppu_as_ref(&self) -> &crate::ppu::Ppu {
-            unimplemented!()
-        }
-
-        fn set_cart_rom(&mut self, _rom: &[u8]) {
             unimplemented!()
         }
     }

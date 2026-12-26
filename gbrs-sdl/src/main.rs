@@ -242,7 +242,7 @@ fn execute_rom(
                 writeln!(lock,
                 "IME: {:?} HALTED: {:?}, IE: {:?}, IF: {:?}\nA:{:02X} F:{:02X} B:{:02X} C:{:02X} D:{:02X} E:{:02X} H:{:02X} L:{:02X} SP:{:04X} PC:{:04X} PCMEM:{:02X},{:02X},{:02X},{:02X}",
                 emu.cpu.ime, emu.cpu.is_halted, emu.cpu.mmu.interrupts_enabled(), emu.cpu.mmu.interrupts_requested(), emu.cpu.regs.a, emu.cpu.regs.f, emu.cpu.regs.b, emu.cpu.regs.c, emu.cpu.regs.d, emu.cpu.regs.e, emu.cpu.regs.h, emu.cpu.regs.l, emu.cpu.regs.sp, emu.cpu.regs.pc, emu.cpu.mmu.read_byte(emu.cpu.regs.pc), emu.cpu.mmu.read_byte(emu.cpu.regs.pc+1), emu.cpu.mmu.read_byte(emu.cpu.regs.pc+2), emu.cpu.mmu.read_byte(emu.cpu.regs.pc+3))?;
-                let ppu = emu.cpu.mmu.ppu_as_ref();
+                let ppu = &emu.cpu.mmu.ppu;
                 writeln!(lock, "PPU State:")?;
                 writeln!(lock, "  Mode: {:?}", ppu.mode)?;
                 writeln!(lock, "  Line: {}", ppu.line)?;
