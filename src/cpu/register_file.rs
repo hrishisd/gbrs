@@ -64,18 +64,6 @@ impl Registers {
         }
     }
 
-    pub fn af(&self) -> u16 {
-        u16::from_be_bytes([self.a, self.f])
-    }
-
-    pub fn bc(&self) -> u16 {
-        u16::from_be_bytes([self.b, self.c])
-    }
-
-    pub fn de(&self) -> u16 {
-        u16::from_be_bytes([self.d, self.e])
-    }
-
     pub fn hl(&self) -> u16 {
         u16::from_be_bytes([self.h, self.l])
     }
@@ -112,24 +100,6 @@ impl Registers {
             }
             R16::SP => self.sp = word,
         }
-    }
-
-    pub fn set_af(&mut self, word: u16) {
-        let [hi, lo] = word.to_be_bytes();
-        self.a = hi;
-        self.f = lo;
-    }
-
-    pub fn set_bc(&mut self, word: u16) {
-        let [hi, lo] = word.to_be_bytes();
-        self.b = hi;
-        self.c = lo;
-    }
-
-    pub fn set_de(&mut self, word: u16) {
-        let [hi, lo] = word.to_be_bytes();
-        self.d = hi;
-        self.e = lo;
     }
 
     pub fn set_hl(&mut self, word: u16) {

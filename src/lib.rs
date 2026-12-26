@@ -113,7 +113,7 @@ impl Emulator {
     }
 
     pub fn resolve_display(&self) -> [[Color; 160]; 144] {
-        self.cpu.mmu.ppu.last_full_frame
+        *self.cpu.mmu.ppu.last_full_frame
     }
 
     pub fn dbg_resolve_window(&self) -> [[Color; 256]; 256] {
@@ -168,8 +168,9 @@ mod test {
     }
 
     /// Save states hold the fields of the emulator's structs in order, without names. So adding,
-    /// removing or reordering a saved field breaks old save states, which this test catches.
-    /// If that is intended, replace the file with a new state saved after 300 frames.
+    /// removing or reordering a saved field breaks old save states. This test catches most
+    /// such changes, but not swapped fields with equal values, or changes in MBC1 or MBC3 state.
+    /// If the break is intended, replace the file with a new state saved after 300 frames.
     #[test]
     fn old_save_state_still_loads() {
         let rom = include_bytes!("../roms/dmg-acid2.gb");

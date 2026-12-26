@@ -29,7 +29,7 @@ impl Operand8 {
 
 /// Implementation of the unique types of cpu instructions.
 ///
-/// Each function simulates the execution of an instruction and returns the number of T-cycles it takes. e.g. [Cpu::nop] returns 4.
+/// Each function simulates the execution of an instruction and returns the number of T-cycles it takes. e.g. [Cpu::daa] returns 4.
 impl<M: Memory> Cpu<M> {
     // --- utility functions ---
     /// Fetch the 8-bit immediate that follows the opcode, and advance PC.
@@ -501,15 +501,7 @@ impl<M: Memory> Cpu<M> {
 
     // --- Jumps and Subroutines ---
 
-    /// CALL n16
-    pub fn call_n16(&mut self) -> u8 {
-        let jump_addr = self.fetch_imm16();
-        self.push_u16(self.regs.pc);
-        self.regs.pc = jump_addr;
-        24
-    }
-
-    /// CALL cc,n16
+    /// CALL cc,n16, or CALL n16 if `cond` is true
     pub fn call_cc_n16(&mut self, cond: bool) -> u8 {
         let jump_addr = self.fetch_imm16();
         if cond {
@@ -527,14 +519,7 @@ impl<M: Memory> Cpu<M> {
         4
     }
 
-    /// JP n16
-    pub fn jp_n16(&mut self) -> u8 {
-        let addr = self.fetch_imm16();
-        self.regs.pc = addr;
-        16
-    }
-
-    /// JP cc,n16
+    /// JP cc,n16, or JP n16 if `cond` is true
     pub fn jp_cc_n16(&mut self, cond: bool) -> u8 {
         let addr = self.fetch_imm16();
         if cond {
@@ -545,21 +530,14 @@ impl<M: Memory> Cpu<M> {
         }
     }
 
-    /// JR e8
+    /// JR cc,e8, or JR e8 if `cond` is true
     ///
     /// Relative Jump to address n16.
     /// The address is encoded as a signed 8-bit offset from the address immediately following the JR instruction, so the target address n16 must be between -128 and 127 bytes away.
-    pub fn jr_e8(&mut self) -> u8 {
-        let offset = self.fetch_imm8() as i8;
-        self.regs.pc = (self.regs.pc as i16).wrapping_add(offset as i16) as u16;
-        12
-    }
-
-    /// JR cc,n16
     pub fn jr_cc_e8(&mut self, cond: bool) -> u8 {
         let offset = self.fetch_imm8() as i8;
         if cond {
-            self.regs.pc = (self.regs.pc as i16 + offset as i16) as u16;
+            self.regs.pc = self.regs.pc.wrapping_add_signed(offset as i16);
             12
         } else {
             8
@@ -624,9 +602,7 @@ impl<M: Memory> Cpu<M> {
     /// LD [n16],SP
     pub fn ld_n16_sp(&mut self) -> u8 {
         let addr = self.fetch_imm16();
-        let [lo, hi] = self.regs.sp.to_le_bytes();
-        self.mmu.write_byte(addr, lo);
-        self.mmu.write_byte(addr + 1, hi);
+        self.mmu.write_word(addr, self.regs.sp);
         20
     }
 

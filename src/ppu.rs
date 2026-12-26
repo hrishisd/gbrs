@@ -7,16 +7,17 @@ use crate::{mmu::InterruptKind, util::U8Ext};
 /// The colors of the 160x144 LCD, indexed by line and then by column.
 pub type Frame = [[Color; 160]; 144];
 
-fn blank_frame() -> Frame {
-    [[Color::Black; 160]; 144]
+fn blank_frame() -> Box<Frame> {
+    Box::new([[Color::Black; 160]; 144])
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ppu {
+    // Boxed because loading a save state copies this struct on the stack several times.
     #[serde(skip, default = "blank_frame")]
-    pub last_full_frame: Frame,
+    pub last_full_frame: Box<Frame>,
     #[serde(skip, default = "blank_frame")]
-    lcd_display: Frame,
+    lcd_display: Box<Frame>,
     pub vram_tile_data: VRamTileData,
     /// At address 0x9800
     pub lo_tile_map: TileMap,
@@ -233,7 +234,7 @@ impl Ppu {
                     }
                     if self.line == 144 {
                         self.mode = Mode::VerticalBlank;
-                        self.last_full_frame = self.lcd_display;
+                        *self.last_full_frame = *self.lcd_display;
                         interrupts |= InterruptKind::Vblank;
                         if self.lcd_status.mode_1_int_select {
                             interrupts |= InterruptKind::LcdStat;
@@ -1143,10 +1144,6 @@ mod tests {
         // The second tile should have dark gray in the top-left pixel and light gray everywhere else
         let light_tile = {
             use ColorId::*;
-            // let mut tile = mono_color_tile(Id1);
-            // tile.lines[0] =
-            //     TileLineCompact::from_color_ids([Id2, Id1, Id1, Id1, Id1, Id1, Id1, Id1]);
-
             Tile {
                 lines: [
                     TileLine::from_color_ids([Id2, Id1, Id1, Id1, Id1, Id1, Id1, Id1]),

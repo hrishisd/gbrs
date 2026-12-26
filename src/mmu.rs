@@ -23,14 +23,14 @@ pub trait Memory {
 
     fn read_word(&self, addr: u16) -> u16 {
         let lo = self.read_byte(addr);
-        let hi = self.read_byte(addr + 1);
+        let hi = self.read_byte(addr.wrapping_add(1));
         u16::from_le_bytes([lo, hi])
     }
 
     fn write_word(&mut self, addr: u16, word: u16) {
         let [lo, hi] = word.to_le_bytes();
         self.write_byte(addr, lo);
-        self.write_byte(addr + 1, hi);
+        self.write_byte(addr.wrapping_add(1), hi);
     }
 }
 

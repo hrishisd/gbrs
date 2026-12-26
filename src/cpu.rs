@@ -194,12 +194,12 @@ impl<Mem: Memory> Cpu<Mem> {
             0xF9 => self.ld_sp_hl(),
 
             // --- Jumps/calls ---
-            0x18 => self.jr_e8(),
+            0x18 => self.jr_cc_e8(true),
             0xC9 => self.ret(),
             0xD9 => self.reti(),
-            0xC3 => self.jp_n16(),
+            0xC3 => self.jp_cc_n16(true),
             0xE9 => self.jp_hl(),
-            0xCD => self.call_n16(),
+            0xCD => self.call_cc_n16(true),
             0x20 | 0x28 | 0x30 | 0x38 => self.jr_cc_e8(self.condition(opcode)),
             0xC0 | 0xC8 | 0xD0 | 0xD8 => self.ret_cc(self.condition(opcode)),
             0xC2 | 0xCA | 0xD2 | 0xDA => self.jp_cc_n16(self.condition(opcode)),
