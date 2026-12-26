@@ -26,18 +26,6 @@ pub struct Registers {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-/// Identifies one of the 8-bit registers
-pub enum R8 {
-    A,
-    B,
-    C,
-    D,
-    E,
-    H,
-    L,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// Identifies one of the 16-bit registers
 pub enum R16 {
     AF,
@@ -76,44 +64,6 @@ impl Registers {
         }
     }
 
-    /// Read the value from an 8-bit register.
-    pub fn r8(&self, reg: R8) -> u8 {
-        match reg {
-            R8::A => self.a,
-            R8::B => self.b,
-            R8::C => self.c,
-            R8::D => self.d,
-            R8::E => self.e,
-            R8::H => self.h,
-            R8::L => self.l,
-        }
-    }
-
-    /// Set the value of an 8-bit register.
-    pub fn set_r8(&mut self, reg: R8, val: u8) {
-        match reg {
-            R8::A => self.a = val,
-            R8::B => self.b = val,
-            R8::C => self.c = val,
-            R8::D => self.d = val,
-            R8::E => self.e = val,
-            R8::H => self.h = val,
-            R8::L => self.l = val,
-        }
-    }
-
-    pub fn af(&self) -> u16 {
-        u16::from_be_bytes([self.a, self.f])
-    }
-
-    pub fn bc(&self) -> u16 {
-        u16::from_be_bytes([self.b, self.c])
-    }
-
-    pub fn de(&self) -> u16 {
-        u16::from_be_bytes([self.d, self.e])
-    }
-
     pub fn hl(&self) -> u16 {
         u16::from_be_bytes([self.h, self.l])
     }
@@ -150,24 +100,6 @@ impl Registers {
             }
             R16::SP => self.sp = word,
         }
-    }
-
-    pub fn set_af(&mut self, word: u16) {
-        let [hi, lo] = word.to_be_bytes();
-        self.a = hi;
-        self.f = lo;
-    }
-
-    pub fn set_bc(&mut self, word: u16) {
-        let [hi, lo] = word.to_be_bytes();
-        self.b = hi;
-        self.c = lo;
-    }
-
-    pub fn set_de(&mut self, word: u16) {
-        let [hi, lo] = word.to_be_bytes();
-        self.d = hi;
-        self.e = lo;
     }
 
     pub fn set_hl(&mut self, word: u16) {

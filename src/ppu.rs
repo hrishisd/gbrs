@@ -4,12 +4,20 @@ use serde_big_array::BigArray;
 
 use crate::{mmu::InterruptKind, util::U8Ext};
 
+/// The colors of the 160x144 LCD, indexed by line and then by column.
+pub type Frame = [[Color; 160]; 144];
+
+fn blank_frame() -> Box<Frame> {
+    Box::new([[Color::Black; 160]; 144])
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ppu {
-    #[serde(skip, default = "DisplayLine::blank_display")]
-    pub last_full_frame: [DisplayLine; 144],
-    #[serde(skip, default = "DisplayLine::blank_display")]
-    lcd_display: [DisplayLine; 144],
+    // Boxed because loading a save state copies this struct on the stack several times.
+    #[serde(skip, default = "blank_frame")]
+    pub last_full_frame: Box<Frame>,
+    #[serde(skip, default = "blank_frame")]
+    lcd_display: Box<Frame>,
     pub vram_tile_data: VRamTileData,
     /// At address 0x9800
     pub lo_tile_map: TileMap,
@@ -117,8 +125,8 @@ impl Ppu {
                 x_flip: false,
                 palette: ObjColorPaletteIdx::Zero,
             }; 40],
-            lcd_display: [DisplayLine::black_line(); 144],
-            last_full_frame: [DisplayLine::black_line(); 144],
+            lcd_display: blank_frame(),
+            last_full_frame: blank_frame(),
         }
     }
 
@@ -226,7 +234,7 @@ impl Ppu {
                     }
                     if self.line == 144 {
                         self.mode = Mode::VerticalBlank;
-                        self.last_full_frame = self.lcd_display;
+                        *self.last_full_frame = *self.lcd_display;
                         interrupts |= InterruptKind::Vblank;
                         if self.lcd_status.mode_1_int_select {
                             interrupts |= InterruptKind::LcdStat;
@@ -261,211 +269,110 @@ impl Ppu {
         interrupts
     }
 
-    /// Draw a single scanline of the LCD display based on the current PPU state
-    ///
-    /// Returns an array of 160 colors representing one horizontal line of pixels
-    ///
-    /// # Arguments
-    ///
-    /// * `vram_tiles` - Tile data stored in VRAM
-    /// * `line` - The current scanline being drawn (0-153)
-    /// * `bg_and_window_tile_data_select` - Whether to use 0x8000 or 0x8800 addressing mode for background/window tiles
-    /// * `bg_enabled` - Whether the background is enabled. This must be set for the window to be enabled
-    /// * `bg_and_window_palette` - The color palette to use for background and window tiles
-    /// * `bg_tile_map` - The tile map to use for background rendering
-    /// * `bg_viewport_offset` - The viewport's offset within the background map (SCX/SCY)
-    /// * `window_enabled` - Whether window rendering is enabled
-    /// * `window_tile_map` - The tile map to use for window rendering
-    /// * `window_top_left_pos` - The window's position on screen (WX,WY). The window's x coordinate on the LCD coordinate system is WX-7
-    /// * `obj_enabled` - Whether sprite/object rendering is enabled
-    /// * `obj_size` - Whether sprites are 8x8 or 8x16 pixels
-    /// * `obj_attr_memory` - Object Attribute Memory containing sprite data
-    /// * `obj_palettes` - The two color palettes available for sprites
-    #[allow(clippy::too_many_arguments)]
-    fn draw_scan_line_internal(
-        // common args
-        vram_tiles: &VRamTileData,
-        lcd_line: u8,
-        // bg and window common args
-        bg_and_window_tile_data_select: BgAndWindowTileDataArea,
-        bg_enabled: bool,
-        bg_and_window_palette: ColorPalette,
-        // background-specific args
-        bg_tile_map: &TileMap,
-        bg_viewport_offset: Position,
-        // window-specific args
-        window_enabled: bool,
-        window_tile_map: &TileMap,
-        window_top_left_pos: Position,
-        // obj-specific args
-        obj_enabled: bool,
-        obj_size: ObjSize,
-        obj_attr_memory: &[ObjectAttributes; 40],
-        obj_palettes: [ColorPalette; 2],
-    ) -> DisplayLine {
-        let mut result = if bg_enabled {
-            DisplayLine::black_line()
-        } else {
-            DisplayLine::white_line()
-        };
-        // Preserve the color ids while drawing the background and window to resolve priority when drawing objects
-        let mut bg_line_color_ids = [ColorId::Id0; 160];
-        if bg_enabled {
-            // the index of the line being drawn in the 256x256 background coordinate system
-            let bg_row: u8 = bg_viewport_offset.y.wrapping_add(lcd_line);
-            for lcd_col in 0..160 {
-                let bg_col: u8 = bg_viewport_offset.x.wrapping_add(lcd_col);
-                // bg_row and bg_col represent the position of a pixel in the 256x256 background layer
-                // Now we need to find the corresponding color id for this pixel in the background map
-                let pixel_color_id = {
-                    // First, find the corresponding tile for this pixel
-                    let tile_idx =
-                        bg_tile_map.tile_indices[bg_row as usize / 8][bg_col as usize / 8];
-                    let tile = match bg_and_window_tile_data_select {
-                        BgAndWindowTileDataArea::X8800 => {
-                            vram_tiles.get_tile_from_0x8800_signed(tile_idx)
-                        }
-                        BgAndWindowTileDataArea::X8000 => vram_tiles.get_tile_from_0x8000(tile_idx),
-                    };
-                    tile.lines[bg_row as usize % 8].color_id(bg_col % 8)
-                };
-                result.set_pixel(lcd_col, bg_and_window_palette.lookup(pixel_color_id));
-                bg_line_color_ids[lcd_col as usize] = pixel_color_id;
+    /// Draw the current line of the LCD.
+    fn draw_scan_line(&self) -> [Color; 160] {
+        // Objects can be hidden behind any background or window pixel that isn't color id 0.
+        let mut bg_ids = [ColorId::Id0; 160];
+        let mut colors = [Color::White; 160];
+        if self.bg_enabled {
+            let Position { x, y } = self.viewport_offset;
+            let bg_map = self.tile_map(self.bg_tile_map_select);
+            self.draw_tile_map_row(bg_map, x, y.wrapping_add(self.line), &mut bg_ids);
+
+            // The left edge of the window is at LCD column WX - 7. The window does not wrap around.
+            let Position { x: wx, y: wy } = self.window_top_left;
+            if self.window_enabled && wy <= self.line && wx <= 166 {
+                let window_map = self.tile_map(self.window_tile_map_select);
+                let window_pixels = &mut bg_ids[wx.saturating_sub(7) as usize..];
+                let first_col = 7u8.saturating_sub(wx);
+                self.draw_tile_map_row(window_map, first_col, self.line - wy, window_pixels);
             }
+            colors = bg_ids.map(|id| self.bg_color_palette.lookup(id));
         }
-        // the window is only visible if both the window and background are enabled, and the window offset falls within the ranges WX=0..166, WY=0..143
-        let window_visible = bg_enabled
-            && window_enabled
-            && window_top_left_pos.y <= lcd_line
-            && (0..=166).contains(&window_top_left_pos.x)
-            && (0..=143).contains(&window_top_left_pos.y);
-        if bg_enabled && window_visible {
-            // the index of the line being drawn in the 256x256 window coordinate system
-            let window_row = (lcd_line - window_top_left_pos.y) as usize;
-            for lcd_col in 0..160 {
-                // window_row, window_col are the index of a pixel in the 256x256 window coordinate system
-                let window_col = lcd_col as i16 + 7 - window_top_left_pos.x as i16;
-                if window_col < 0 {
-                    // window is not visible at (line, lcd_col)
-                    // (the window does not wrap around)
-                } else {
-                    let window_col = window_col as usize;
-                    let pixel_color_id = {
-                        let tile_idx = window_tile_map.tile_indices[window_row / 8][window_col / 8];
-                        let tile = match bg_and_window_tile_data_select {
-                            BgAndWindowTileDataArea::X8800 => {
-                                vram_tiles.get_tile_from_0x8800_signed(tile_idx)
-                            }
-                            BgAndWindowTileDataArea::X8000 => {
-                                vram_tiles.get_tile_from_0x8000(tile_idx)
-                            }
-                        };
-                        tile.lines[window_row % 8].color_id(window_col as u8 % 8)
-                    };
-                    result.set_pixel(lcd_col, bg_and_window_palette.lookup(pixel_color_id));
-                    bg_line_color_ids[lcd_col as usize] = pixel_color_id
-                }
-            }
+        if self.obj_enabled {
+            self.draw_objects(&bg_ids, &mut colors);
         }
-        if obj_enabled {
-            // let mut objs_on_line = Vec::with_capacity(10);
-            let obj_lines = |obj: ObjectAttributes| {
-                let obj_lcd_y = obj.y_pos as i16 - 16;
-                obj_lcd_y..(obj_lcd_y + obj_size.height() as i16)
-            };
-            // These are the (at-most) 10 objects on the line sorted from highest to lowest priority
-            let prioritized_objects_on_line = {
-                let mut objects_on_line = obj_attr_memory
-                    .iter()
-                    // filter only objects on line
-                    .filter(|&&obj| obj_lines(obj).contains(&(lcd_line as i16)))
-                    .take(10)
-                    .collect::<Vec<_>>();
-                objects_on_line.sort_by_key(|obj| obj.x_pos);
-                objects_on_line
-            };
-            // draw the objects in lowest to highest priority, so that higher priority objects hide lower priority objects
-            for obj in prioritized_objects_on_line.iter().rev() {
-                // get the tile of this object that is on the current line
-
-                // The index into an objects tile(s) of the line being rendered
-                let obj_tiles_row_idx = {
-                    // the y-position of the object on the lcd coordinate system
-                    let obj_lcd_y = obj.y_pos as i16 - 16;
-                    let line_idx = if obj.y_flip {
-                        obj_size.height() as i16 - (lcd_line as i16 - obj_lcd_y) - 1
-                    } else {
-                        lcd_line as i16 - obj_lcd_y
-                    };
-                    assert!(matches!(line_idx, 0..=15), "BUG: invalid result while calculating idx of object tile line, line: {}, obj: {:?}",lcd_line, obj);
-                    line_idx as usize
-                };
-
-                // Get the row of the object's tiles that intersects with the
-                let mut pixel_row = if obj_tiles_row_idx < 8 {
-                    vram_tiles.get_tile_from_0x8000(obj.tile_idx).lines[obj_tiles_row_idx]
-                } else {
-                    assert!(obj_size == ObjSize::Dim8x16);
-                    let base_tile_idx = obj.tile_idx & 0b1111_1110;
-                    let tile = vram_tiles.get_tile_from_0x8000(base_tile_idx + 1);
-                    tile.lines[obj_tiles_row_idx - 8]
-                }
-                .color_ids();
-
-                if obj.x_flip {
-                    pixel_row.reverse();
-                }
-
-                // Draw the line of the object tile
-                for (pixel_idx, pixel_color_id) in pixel_row.into_iter().enumerate() {
-                    // the position of this pixel on the LCD is
-                    let lcd_col_idx = obj.x_pos as i16 - 8 + pixel_idx as i16;
-                    // Only draw if this pixel of object appears on the display
-                    if (0..160).contains(&lcd_col_idx) {
-                        let lcd_col_idx = lcd_col_idx as u8;
-                        let is_transparent = pixel_color_id == ColorId::Id0;
-                        if !is_transparent
-                            // Draw if the bg does not have priority over the object
-                            && (obj.bg_over_obj_priority == Priority::Zero
-                                || bg_line_color_ids[lcd_col_idx as usize] == ColorId::Id0)
-                        {
-                            let palette = obj_palettes[match obj.palette {
-                                ObjColorPaletteIdx::Zero => 0,
-                                ObjColorPaletteIdx::One => 1,
-                            }];
-                            result.set_pixel(lcd_col_idx, palette.lookup(pixel_color_id));
-                        }
-                    }
-                }
-            }
-        }
-        result
+        colors
     }
 
-    /// Resolve pixel values for a line of the LCD display
-    fn draw_scan_line(&self) -> DisplayLine {
-        Ppu::draw_scan_line_internal(
-            &self.vram_tile_data,
-            self.line,
-            self.bg_and_window_tile_data_select,
-            self.bg_enabled,
-            self.bg_color_palette,
-            match self.bg_tile_map_select {
-                TileMapArea::X9800 => &self.lo_tile_map,
-                TileMapArea::X9C00 => &self.hi_tile_map,
-            },
-            self.viewport_offset,
-            self.window_enabled,
-            match self.window_tile_map_select {
-                TileMapArea::X9800 => &self.lo_tile_map,
-                TileMapArea::X9C00 => &self.hi_tile_map,
-            },
-            self.window_top_left,
-            self.obj_enabled,
-            self.obj_size,
-            &self.obj_attribute_memory,
-            self.obj_color_palettes,
-        )
+    /// Draw row `y` of a 256x256 tile map into `pixels`, starting at column `x` and wrapping around.
+    fn draw_tile_map_row(&self, map: &TileMap, mut x: u8, y: u8, pixels: &mut [ColorId]) {
+        let tile_line = |x: u8| {
+            let tile_idx = map.tile_indices[y as usize / 8][x as usize / 8];
+            let tile = match self.bg_and_window_tile_data_select {
+                BgAndWindowTileDataArea::X8800 => {
+                    self.vram_tile_data.get_tile_from_0x8800_signed(tile_idx)
+                }
+                BgAndWindowTileDataArea::X8000 => {
+                    self.vram_tile_data.get_tile_from_0x8000(tile_idx)
+                }
+            };
+            tile.lines[y as usize % 8]
+        };
+        let mut line = tile_line(x);
+        for pixel in pixels {
+            *pixel = line.color_id(x % 8);
+            x = x.wrapping_add(1);
+            if x.is_multiple_of(8) {
+                line = tile_line(x);
+            }
+        }
+    }
+
+    fn draw_objects(&self, bg_ids: &[ColorId; 160], colors: &mut [Color; 160]) {
+        let height = self.obj_size.height();
+        // An object's y_pos is its LCD line + 16. This is the row of the object on the current line.
+        let row_in_obj = |obj: &ObjectAttributes| {
+            let row = (self.line + 16).checked_sub(obj.y_pos);
+            row.filter(|&row| row < height)
+        };
+        // Only the first 10 objects on a line are drawn. The one with the lowest x_pos is on top.
+        let mut objs: Vec<_> = self
+            .obj_attribute_memory
+            .iter()
+            .filter_map(|obj| Some((obj, row_in_obj(obj)?)))
+            .take(10)
+            .collect();
+        objs.sort_by_key(|(obj, _)| obj.x_pos);
+        for (obj, row) in objs.into_iter().rev() {
+            let row = if obj.y_flip { height - 1 - row } else { row };
+            let tile_idx = if row < 8 {
+                obj.tile_idx
+            } else {
+                obj.tile_idx | 1
+            };
+            let tile = self.vram_tile_data.get_tile_from_0x8000(tile_idx);
+            let mut color_ids = tile.lines[row as usize % 8].color_ids();
+            if obj.x_flip {
+                color_ids.reverse();
+            }
+            let palette = self.obj_palette(obj);
+            for (idx, id) in color_ids.into_iter().enumerate() {
+                // An object's x_pos is its LCD column + 8.
+                let Some(col @ 0..160) = (obj.x_pos as usize + idx).checked_sub(8) else {
+                    continue;
+                };
+                let behind_bg =
+                    obj.bg_over_obj_priority == Priority::One && bg_ids[col] != ColorId::Id0;
+                if id != ColorId::Id0 && !behind_bg {
+                    colors[col] = palette.lookup(id);
+                }
+            }
+        }
+    }
+
+    fn tile_map(&self, area: TileMapArea) -> &TileMap {
+        match area {
+            TileMapArea::X9800 => &self.lo_tile_map,
+            TileMapArea::X9C00 => &self.hi_tile_map,
+        }
+    }
+
+    fn obj_palette(&self, obj: &ObjectAttributes) -> ColorPalette {
+        match obj.palette {
+            ObjColorPaletteIdx::Zero => self.obj_color_palettes[0],
+            ObjColorPaletteIdx::One => self.obj_color_palettes[1],
+        }
     }
 
     /// This condition should be checked every time the current line is updated.
@@ -477,45 +384,7 @@ impl Ppu {
     /// This returns the entire background and draws the viewport outline on the background
     /// This function ignores the background window enable bit.
     pub fn dbg_resolve_background(&self) -> [[Color; 256]; 256] {
-        let mut background = [[Color::Black; 256]; 256];
-
-        // Get the correct tile map based on bg_tile_map_select
-        let tile_map = match self.bg_tile_map_select {
-            TileMapArea::X9800 => &self.lo_tile_map,
-            TileMapArea::X9C00 => &self.hi_tile_map,
-        };
-
-        // Iterate through each tile position in the 32x32 tile map
-        for tile_y in 0..32 {
-            for tile_x in 0..32 {
-                // Get the tile index from the map
-                let tile_idx = tile_map.tile_indices[tile_y][tile_x];
-
-                // Get the actual tile based on bg_and_window_tile_data_select
-                let tile = match self.bg_and_window_tile_data_select {
-                    BgAndWindowTileDataArea::X8000 => {
-                        self.vram_tile_data.get_tile_from_0x8000(tile_idx)
-                    }
-                    BgAndWindowTileDataArea::X8800 => {
-                        self.vram_tile_data.get_tile_from_0x8800_signed(tile_idx)
-                    }
-                };
-
-                // Each tile is 8x8 pixels
-                // Calculate the starting pixel position in the background
-                let start_x = tile_x * 8;
-                let start_y = tile_y * 8;
-
-                // Copy each pixel from the tile to the background
-                for (line_idx, line) in tile.lines.iter().enumerate() {
-                    for (pixel_idx, color_id) in line.color_ids().iter().enumerate() {
-                        let bg_x = start_x + pixel_idx;
-                        let bg_y = start_y + line_idx;
-                        background[bg_y][bg_x] = self.bg_color_palette.lookup(*color_id);
-                    }
-                }
-            }
-        }
+        let mut background = self.dbg_resolve_tile_map(self.bg_tile_map_select);
 
         // horizontal lines of viewport
         for i in 0..160 {
@@ -539,46 +408,15 @@ impl Ppu {
     }
 
     pub fn dbg_resolve_window(&self) -> [[Color; 256]; 256] {
-        let mut window = [[Color::Black; 256]; 256];
+        self.dbg_resolve_tile_map(self.window_tile_map_select)
+    }
 
-        // Get the correct tile map based on window_tile_map_select
-        let tile_map = match self.window_tile_map_select {
-            TileMapArea::X9800 => &self.lo_tile_map,
-            TileMapArea::X9C00 => &self.hi_tile_map,
-        };
-
-        // Iterate through each tile position in the 32x32 tile map
-        for tile_y in 0..32 {
-            for tile_x in 0..32 {
-                // Get the tile index from the map
-                let tile_idx = tile_map.tile_indices[tile_y][tile_x];
-
-                // Get the actual tile based on bg_and_window_tile_data_select
-                let tile = match self.bg_and_window_tile_data_select {
-                    BgAndWindowTileDataArea::X8000 => {
-                        self.vram_tile_data.get_tile_from_0x8000(tile_idx)
-                    }
-                    BgAndWindowTileDataArea::X8800 => {
-                        self.vram_tile_data.get_tile_from_0x8800_signed(tile_idx)
-                    }
-                };
-
-                // Each tile is 8x8 pixels
-                // Calculate the starting pixel position in the window
-                let start_x = tile_x * 8;
-                let start_y = tile_y * 8;
-
-                // Copy each pixel from the tile to the window
-                for (line_idx, line) in tile.lines.iter().enumerate() {
-                    for (pixel_idx, color_id) in line.color_ids().iter().enumerate() {
-                        let window_x = start_x + pixel_idx;
-                        let window_y = start_y + line_idx;
-                        window[window_y][window_x] = self.bg_color_palette.lookup(*color_id);
-                    }
-                }
-            }
-        }
-        window
+    fn dbg_resolve_tile_map(&self, area: TileMapArea) -> [[Color; 256]; 256] {
+        std::array::from_fn(|y| {
+            let mut ids = [ColorId::Id0; 256];
+            self.draw_tile_map_row(self.tile_map(area), 0, y as u8, &mut ids);
+            ids.map(|id| self.bg_color_palette.lookup(id))
+        })
     }
 
     /// Draw the objects in the object attribute memory as a grid of pixels
@@ -618,12 +456,7 @@ impl Ppu {
                     let y = obj.y_pos as usize + y_offset;
                     // don't draw objects out of frame
                     if x < 176 && y < 176 {
-                        let palette = self.obj_color_palettes[match obj.palette {
-                            ObjColorPaletteIdx::Zero => 0,
-                            ObjColorPaletteIdx::One => 1,
-                        }];
-                        let pixel = palette.lookup(*color_id);
-                        grid[y][x] = pixel;
+                        grid[y][x] = self.obj_palette(&obj).lookup(*color_id);
                     }
                 }
             }
@@ -638,82 +471,6 @@ impl Ppu {
         grid[16][8..=168].fill(Color::Black);
         grid[160][8..=168].fill(Color::Black);
         grid
-    }
-}
-
-/// A packed representation of the colors within a line
-/// Each byte represents 4 pixels
-/// The 0th byte represents the 4 left-most pixels
-/// The two left-most bits of the 0th byte represent the color of the first pixel
-#[derive(Clone, Copy, Serialize, Deserialize)]
-pub struct DisplayLine(#[serde(with = "BigArray")] [u8; 40]);
-
-impl Default for DisplayLine {
-    fn default() -> Self {
-        DisplayLine([0; 40])
-    }
-}
-
-impl std::fmt::Debug for DisplayLine {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_list()
-            .entries((0..160).map(|idx| self.pixel_at(idx)))
-            .finish()
-    }
-}
-
-impl DisplayLine {
-    fn blank_display() -> [DisplayLine; 144] {
-        [DisplayLine::black_line(); 144]
-    }
-
-    pub fn colors(&self) -> [Color; 160] {
-        let mut result = [Color::White; 160];
-        for idx in 0..160 {
-            result[idx as usize] = self.pixel_at(idx);
-        }
-        result
-    }
-
-    pub fn pixel_at(&self, idx: u8) -> Color {
-        assert!(
-            matches!(idx, 0..=159),
-            "Out of range idx while indexing into display line: {idx}"
-        );
-        let byte_idx = idx >> 2;
-        let byte = (&self.0)[byte_idx as usize];
-
-        let idx_of_color_in_byte = 3 - idx % 4;
-        let color_bits = (byte >> (2 * idx_of_color_in_byte)) & 0b11;
-        Color::from_be_bits([color_bits.bit(1), color_bits.bit(0)])
-    }
-
-    fn set_pixel(&mut self, idx: u8, color: Color) {
-        assert!(
-            matches!(idx, 0..=159),
-            "Out of range idx while indexing into display line: {idx}"
-        );
-        let byte_idx = idx >> 2;
-        let mut byte = (&self.0)[byte_idx as usize];
-
-        // the index of the color within the byte from left to right
-        // idx%4 of 0 means we want the left-most pixel in the byte, with 2-bit-idx of 3
-        // idx%4 of 3 means we want the right-most pixel in the byte, with 2-bit-idx of 0
-        let color_idx = 3 - (idx % 4);
-
-        // clear the corresponding color of the byte
-        byte &= 0b1111_1100u8.rotate_left(2 * color_idx as u32);
-        // updat the color at that position in the byte
-        let color_mask = (color as u8) << (2 * color_idx);
-        byte |= color_mask;
-        (&mut self.0)[byte_idx as usize] = byte
-    }
-
-    fn black_line() -> Self {
-        DisplayLine([0xFF; 40])
-    }
-    fn white_line() -> Self {
-        DisplayLine([0x00; 40])
     }
 }
 
@@ -1111,39 +868,7 @@ pub enum Priority {
 #[cfg(test)]
 mod tests {
 
-    use proptest::{prop_assert_eq, proptest};
-
     use super::*;
-
-    proptest! {
-        #[test]
-        fn display_line_roundtrip(color_id in 0..4, pixel_idx in 0..160u8) {
-            let colors = [
-                Color::White,
-                Color::LightGray,
-                Color::DarkGray,
-                Color::Black,
-            ];
-            let mut line = DisplayLine::black_line();
-            let color = colors[color_id as usize % 4];
-            line.set_pixel(pixel_idx, color);
-            prop_assert_eq!(line.pixel_at(pixel_idx), color);
-            prop_assert_eq!(&line.colors()[..pixel_idx as usize], &vec![Color::Black;pixel_idx as usize]);
-            prop_assert_eq!(&line.colors()[pixel_idx as usize+1..], &vec![Color::Black;160-pixel_idx as usize-1])
-        }
-    }
-
-    #[test]
-    fn display_line_round_trip() {
-        use Color::*;
-        let mut line = DisplayLine::black_line();
-        line.set_pixel(0, LightGray);
-        line.set_pixel(1, DarkGray);
-        line.set_pixel(2, White);
-        assert_eq!(line.pixel_at(0), LightGray);
-        assert_eq!(line.pixel_at(1), DarkGray);
-        assert_eq!(line.pixel_at(2), White);
-    }
 
     #[test]
     fn tile_idx_calculation() {
@@ -1272,22 +997,22 @@ mod tests {
 
         // The first row of the LCD should be 8 white pixels followed by 152 light gray pixels
         let lcd_row = ppu.draw_scan_line();
-        assert_eq!(lcd_row.colors()[..8], [Color::White; 8]);
-        assert_eq!(lcd_row.colors()[8..], [Color::LightGray; 152]);
+        assert_eq!(lcd_row[..8], [Color::White; 8]);
+        assert_eq!(lcd_row[8..], [Color::LightGray; 152]);
 
         // move the viewport to the right by 1 pixel
         ppu.viewport_offset.x = 1;
         // Now the first row of the LCD should be 7 white pixels followed by 152 light gray pixels
         let lcd_row = ppu.draw_scan_line();
-        assert_eq!(lcd_row.colors()[..7], [Color::White; 7]);
-        assert_eq!(lcd_row.colors()[7..], [Color::LightGray; 153]);
+        assert_eq!(lcd_row[..7], [Color::White; 7]);
+        assert_eq!(lcd_row[7..], [Color::LightGray; 153]);
 
         // we should get the same line even as we scroll the viewport down up to line 7, because each row of tiles 1 and 2 is identical
         for y_offset in 1..7 {
             let lcd_row = ppu.draw_scan_line();
             ppu.viewport_offset.y = y_offset;
-            assert_eq!(lcd_row.colors()[..7], [Color::White; 7]);
-            assert_eq!(lcd_row.colors()[7..], [Color::LightGray; 153]);
+            assert_eq!(lcd_row[..7], [Color::White; 7]);
+            assert_eq!(lcd_row[7..], [Color::LightGray; 153]);
         }
 
         // now fill the second tile row in the background map with 1 dark gray tile followed by 31 black tiles
@@ -1298,8 +1023,8 @@ mod tests {
         // we are now drawing line 5 of the LCD screen, which is offset 3 from the top of the background map
         // This should display the second row of tiles
         let lcd_row = ppu.draw_scan_line();
-        assert_eq!(lcd_row.colors()[..8], [Color::DarkGray; 8]);
-        assert_eq!(lcd_row.colors()[8..], [Color::Black; 152]);
+        assert_eq!(lcd_row[..8], [Color::DarkGray; 8]);
+        assert_eq!(lcd_row[8..], [Color::Black; 152]);
     }
 
     #[test]
@@ -1347,17 +1072,17 @@ mod tests {
         };
         // first, at position 0,0, the object should be invisible
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors(), [Color::White; 160]);
+        assert_eq!(line, [Color::White; 160]);
 
         // now, make the object visible by moving it down 9 rows and to the right 1 column
         ppu.obj_attribute_memory[0].y_pos = 9;
         ppu.obj_attribute_memory[0].x_pos = 1;
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[0], Color::DarkGray);
+        assert_eq!(line[0], Color::DarkGray);
         // The rest of the screen should still be blank
-        assert_eq!(line.colors()[1..], [Color::White; 159]);
+        assert_eq!(line[1..], [Color::White; 159]);
         ppu.line = 1;
-        assert_eq!(ppu.draw_scan_line().colors(), [Color::White; 160]);
+        assert_eq!(ppu.draw_scan_line(), [Color::White; 160]);
 
         // Now, flip the object vertically and render the last line of the object on the first line of the lcd
         ppu.line = 0;
@@ -1366,22 +1091,22 @@ mod tests {
         ppu.obj_attribute_memory[0].y_flip = true;
 
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[..4], [Color::White; 4]);
-        assert_eq!(line.colors()[4..8], [Color::LightGray; 4]);
-        assert_eq!(line.colors()[8..], [Color::White; 152]);
+        assert_eq!(line[..4], [Color::White; 4]);
+        assert_eq!(line[4..8], [Color::LightGray; 4]);
+        assert_eq!(line[8..], [Color::White; 152]);
 
         // Now flip the object horizontally and vertically and render the last line of the object
         ppu.obj_attribute_memory[0].x_flip = true;
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[..4], [Color::LightGray; 4]);
-        assert_eq!(line.colors()[4..], [Color::White; 156]);
+        assert_eq!(line[..4], [Color::LightGray; 4]);
+        assert_eq!(line[4..], [Color::White; 156]);
 
         // Now unflip the object vertically and render the last line of the object
         ppu.obj_attribute_memory[0].y_flip = false;
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[..4], [Color::DarkGray; 4]);
-        assert_eq!(line.colors()[4..8], [Color::Black; 4]);
-        assert_eq!(line.colors()[8..], [Color::White; 152]);
+        assert_eq!(line[..4], [Color::DarkGray; 4]);
+        assert_eq!(line[4..8], [Color::Black; 4]);
+        assert_eq!(line[8..], [Color::White; 152]);
     }
 
     #[test]
@@ -1419,10 +1144,6 @@ mod tests {
         // The second tile should have dark gray in the top-left pixel and light gray everywhere else
         let light_tile = {
             use ColorId::*;
-            // let mut tile = mono_color_tile(Id1);
-            // tile.lines[0] =
-            //     TileLineCompact::from_color_ids([Id2, Id1, Id1, Id1, Id1, Id1, Id1, Id1]);
-
             Tile {
                 lines: [
                     TileLine::from_color_ids([Id2, Id1, Id1, Id1, Id1, Id1, Id1, Id1]),
@@ -1450,33 +1171,33 @@ mod tests {
         };
         // first, at position 0,0, the object should be invisible
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors(), [Color::White; 160]);
+        assert_eq!(line, [Color::White; 160]);
 
         // now, make the object visible by moving it down a single row row and to the right 8 columns
         ppu.obj_attribute_memory[0].y_pos = 1;
         ppu.obj_attribute_memory[0].x_pos = 8;
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[..8], [Color::LightGray; 8]);
+        assert_eq!(line[..8], [Color::LightGray; 8]);
         // The rest of the screen should still be black
-        assert_eq!(line.colors()[8..], [Color::White; 152]);
+        assert_eq!(line[8..], [Color::White; 152]);
         ppu.line = 1;
-        assert_eq!(ppu.draw_scan_line().colors(), [Color::White; 160]);
+        assert_eq!(ppu.draw_scan_line(), [Color::White; 160]);
 
         // Now flip the object vertically and rerender the first line of the object
         ppu.obj_attribute_memory[0].y_flip = true;
         ppu.line = 0;
 
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[0], Color::LightGray);
-        assert_eq!(line.colors()[1..8], [Color::DarkGray; 7]);
-        assert_eq!(line.colors()[8..], [Color::White; 152]);
+        assert_eq!(line[0], Color::LightGray);
+        assert_eq!(line[1..8], [Color::DarkGray; 7]);
+        assert_eq!(line[8..], [Color::White; 152]);
 
         // Now flip the object horizontally and vertically and render the first line of the object
         ppu.obj_attribute_memory[0].x_flip = true;
         let line = ppu.draw_scan_line();
-        assert_eq!(line.colors()[..7], [Color::DarkGray; 7]);
-        assert_eq!(line.colors()[7], Color::LightGray);
-        assert_eq!(line.colors()[8..], [Color::White; 152]);
+        assert_eq!(line[..7], [Color::DarkGray; 7]);
+        assert_eq!(line[7], Color::LightGray);
+        assert_eq!(line[8..], [Color::White; 152]);
 
         // Now, keep the object flipped vertically, move it fully into the screen, and check its rendered correctly
         ppu.obj_attribute_memory[0].y_flip = true;
@@ -1484,17 +1205,17 @@ mod tests {
         ppu.obj_attribute_memory[0].y_pos = 16;
         ppu.line = 0;
         let top_line = ppu.draw_scan_line();
-        assert_eq!(top_line.colors()[..8], [Color::LightGray; 8]);
+        assert_eq!(top_line[..8], [Color::LightGray; 8]);
         ppu.line = 7;
         let first_tile_bottom_line = ppu.draw_scan_line();
-        assert_eq!(first_tile_bottom_line.pixel_at(0), Color::DarkGray);
-        assert_eq!(first_tile_bottom_line.colors()[1..8], [Color::LightGray; 7]);
+        assert_eq!(first_tile_bottom_line[0], Color::DarkGray);
+        assert_eq!(first_tile_bottom_line[1..8], [Color::LightGray; 7]);
         ppu.line = 8;
         let second_tile_top_line = ppu.draw_scan_line();
-        assert_eq!(second_tile_top_line.colors()[..8], [Color::DarkGray; 8]);
+        assert_eq!(second_tile_top_line[..8], [Color::DarkGray; 8]);
         ppu.line = 15;
         let second_tile_bottom_line = ppu.draw_scan_line();
-        assert_eq!(second_tile_bottom_line.pixel_at(0), Color::LightGray);
-        assert_eq!(second_tile_bottom_line.colors()[1..8], [Color::DarkGray; 7]);
+        assert_eq!(second_tile_bottom_line[0], Color::LightGray);
+        assert_eq!(second_tile_bottom_line[1..8], [Color::DarkGray; 7]);
     }
 }

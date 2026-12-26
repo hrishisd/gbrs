@@ -17,14 +17,10 @@ pub trait Cartridge {
 #[derive(Serialize, Deserialize)]
 pub struct NoMbc {
     // The ROM is not part of a save state; `Emulator::load_save_state` restores it with `set_rom`.
-    #[serde(skip, default = "empty_rom")]
-    rom: [u8; 0x8000],
+    #[serde(skip)]
+    rom: Vec<u8>,
     #[serde(with = "BigArray")]
     ext_ram: [u8; 0x2000],
-}
-
-fn empty_rom() -> [u8; 0x8000] {
-    [0; 0x8000]
 }
 
 impl NoMbc {
@@ -33,10 +29,8 @@ impl NoMbc {
             rom.len() == 0x8000,
             "Cartridge with No MBC only supports 32 KiB ROM"
         );
-        let mut cart_rom = [0; 0x8000];
-        cart_rom[..rom.len()].copy_from_slice(rom);
         NoMbc {
-            rom: cart_rom,
+            rom: rom.to_vec(),
             ext_ram: [0; 0x2000],
         }
     }
@@ -61,14 +55,7 @@ impl Cartridge for NoMbc {
     }
 
     fn set_rom(&mut self, rom: &[u8]) {
-        assert_eq!(
-            rom.len(),
-            self.rom.len(),
-            "incorrect ROM length for a cartridge with no MBC. Expected {}, got {}",
-            self.rom.len(),
-            rom.len()
-        );
-        self.rom.copy_from_slice(rom);
+        self.rom = rom.to_vec();
     }
 }
 
@@ -82,50 +69,41 @@ pub struct Mbc1 {
     ram_enable: bool,
 }
 
-fn parse_banks(rom: &[u8]) -> Vec<RomBank> {
+type RomBank = [u8; 0x4000];
+
+/// Check that the ROM is as long as its header says, and split it into banks.
+fn rom_banks(rom: &[u8]) -> Vec<RomBank> {
     let rom_size_byte = rom[0x0148];
     assert!((0x00..=0x08).contains(&rom_size_byte));
-    let num_banks = 2 * (1 << rom_size_byte);
-    let mut rom_banks = vec![RomBank([0; 0x4000]); num_banks];
+    let num_banks = 2 << rom_size_byte;
     assert_eq!(
         rom.len(),
-        num_banks * (0x4000),
+        num_banks * size_of::<RomBank>(),
         "ROM should be num banks * 16 KiB"
     );
-    for idx in 0..rom_banks.len() {
-        let bank_size = 0x4000;
-        rom_banks[idx]
-            .0
-            .copy_from_slice(&rom[idx * bank_size..((idx + 1) * bank_size)]);
-    }
-    rom_banks
+    rom.as_chunks().0.to_vec()
+}
+
+fn empty_ram_banks(rom: &[u8]) -> Vec<RamBank> {
+    let num_banks = match rom[0x0149] {
+        0x00 | 0x01 => 0,
+        0x02 => 1,
+        0x03 => 4,
+        ram_size_byte => panic!("Unexpected RAM size: {ram_size_byte:X}"),
+    };
+    vec![RamBank([0; 0x2000]); num_banks]
 }
 
 impl Mbc1 {
     pub fn from_game_rom(rom: &[u8]) -> Self {
-        let rom_banks = parse_banks(rom);
+        let rom_banks = rom_banks(rom);
         assert!(
             rom_banks.len() <= 32,
             "Only support 5 bits for ROM bank selection"
         );
-        let ram_size_byte = rom[0x0149];
-        let ram_banks = match ram_size_byte {
-            0x00 | 0x01 => {
-                vec![]
-            }
-            0x02 => {
-                vec![RamBank([0u8; 0x2000]); 1]
-            }
-            0x03 => {
-                vec![RamBank([0u8; 0x2000]); 4]
-            }
-            _ => {
-                panic!("Unexpected RAM size for MBC 1: {:X}", ram_size_byte)
-            }
-        };
         Mbc1 {
             rom_banks,
-            ram_banks,
+            ram_banks: empty_ram_banks(rom),
             rom_bank_idx: 1,
             ram_bank_idx: 0,
             ram_enable: false,
@@ -137,13 +115,11 @@ impl Mbc1 {
 impl Cartridge for Mbc1 {
     fn read(&self, addr: u16) -> u8 {
         match addr {
-            0x0000..=0x3FFF => self.rom_banks[0].as_slice()[addr as usize],
-            0x4000..=0x7FFF => {
-                self.rom_banks[self.rom_bank_idx].as_slice()[(addr - 0x4000) as usize]
-            }
+            0x0000..=0x3FFF => self.rom_banks[0][addr as usize],
+            0x4000..=0x7FFF => self.rom_banks[self.rom_bank_idx][addr as usize - 0x4000],
             0xA000..=0xBFFF => {
                 if self.ram_enable {
-                    self.ram_banks[self.ram_bank_idx].as_slice()[addr as usize - 0xA000]
+                    self.ram_banks[self.ram_bank_idx].0[addr as usize - 0xA000]
                 } else {
                     0xFF
                 }
@@ -176,7 +152,7 @@ impl Cartridge for Mbc1 {
             }
             0xA000..=0xBFFF => {
                 if self.ram_enable {
-                    self.ram_banks[self.ram_bank_idx].as_mut_slice()[addr as usize - 0xA000] = byte;
+                    self.ram_banks[self.ram_bank_idx].0[addr as usize - 0xA000] = byte;
                 }
             }
             _ => panic!("Illegal write to cartridge: {} <- {}", addr, byte),
@@ -184,8 +160,7 @@ impl Cartridge for Mbc1 {
     }
 
     fn set_rom(&mut self, rom: &[u8]) {
-        let banks = parse_banks(rom);
-        self.rom_banks = banks;
+        self.rom_banks = rom_banks(rom);
     }
 }
 
@@ -267,45 +242,12 @@ pub struct Mbc3 {
 
 impl Mbc3 {
     pub fn from_game_rom(rom: &[u8]) -> Self {
-        let rom_size_byte = rom[0x0148];
-        assert!(
-            (0x00..=0x06).contains(&rom_size_byte),
-            "MBC3 can have up to 2 MiB of ROM"
-        );
-        let num_banks = 2 * (1 << rom_size_byte);
-        assert_eq!(
-            rom.len(),
-            num_banks * (0x4000),
-            "ROM should be num banks * 16 KiB"
-        );
-        let mut rom_banks = vec![RomBank([0; 0x4000]); num_banks];
-        for idx in 0..rom_banks.len() {
-            let bank_size = 0x4000;
-            rom_banks[idx]
-                .0
-                .copy_from_slice(&rom[idx * bank_size..((idx + 1) * bank_size)]);
-        }
-
-        let ram_size_byte = rom[0x0149];
-        let ram_banks = match ram_size_byte {
-            0x00 | 0x01 => {
-                vec![]
-            }
-            0x02 => {
-                vec![RamBank([0u8; 0x2000]); 1]
-            }
-            0x03 => {
-                vec![RamBank([0u8; 0x2000]); 4]
-            }
-            _ => {
-                panic!("Unexpected RAM size for MBC 1: {:X}", ram_size_byte)
-            }
-        };
-        assert!((0x00..=0x08).contains(&rom_size_byte));
+        let rom_banks = rom_banks(rom);
+        assert!(rom_banks.len() <= 128, "MBC3 can have up to 2 MiB of ROM");
         Mbc3 {
             rom_banks,
             rom_bank_idx: 1,
-            ram_banks,
+            ram_banks: empty_ram_banks(rom),
             ram_bank_or_rtc_select: RamBankOrRtcSelect::Ram { idx: 0 },
             clock_registers: RealTimeClockRegisters {
                 seconds: 0,
@@ -326,13 +268,13 @@ impl Mbc3 {
 impl Cartridge for Mbc3 {
     fn read(&self, addr: u16) -> u8 {
         match addr {
-            0x0000..=0x3FFF => self.rom_banks[0].as_slice()[addr as usize],
-            0x4000..=0x7FFF => self.rom_banks[self.rom_bank_idx].as_slice()[addr as usize - 0x4000],
+            0x0000..=0x3FFF => self.rom_banks[0][addr as usize],
+            0x4000..=0x7FFF => self.rom_banks[self.rom_bank_idx][addr as usize - 0x4000],
             0xA000..=0xBFFF => {
                 if self.enable_ram_and_rtc {
                     match self.ram_bank_or_rtc_select {
                         RamBankOrRtcSelect::Ram { idx } => {
-                            self.ram_banks[idx as usize].as_slice()[addr as usize - 0xA000]
+                            self.ram_banks[idx as usize].0[addr as usize - 0xA000]
                         }
                         RamBankOrRtcSelect::Seconds => self.clock_registers.seconds,
                         RamBankOrRtcSelect::Minutes => self.clock_registers.minutes,
@@ -400,8 +342,7 @@ impl Cartridge for Mbc3 {
                 if self.enable_ram_and_rtc {
                     match self.ram_bank_or_rtc_select {
                         RamBankOrRtcSelect::Ram { idx } => {
-                            self.ram_banks[idx as usize].as_mut_slice()[addr as usize - 0xA000] =
-                                byte;
+                            self.ram_banks[idx as usize].0[addr as usize - 0xA000] = byte;
                         }
                         // TODO: implement writes to clock register
                         RamBankOrRtcSelect::Seconds => {
@@ -428,28 +369,9 @@ impl Cartridge for Mbc3 {
     }
 
     fn set_rom(&mut self, rom: &[u8]) {
-        let banks = parse_banks(rom);
-        self.rom_banks = banks;
+        self.rom_banks = rom_banks(rom);
     }
 }
-
-#[derive(Serialize, Deserialize, Clone)]
-pub struct RomBank(#[serde(with = "BigArray")] pub [u8; 0x4000]);
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct RamBank(#[serde(with = "BigArray")] pub [u8; 0x2000]);
-impl RomBank {
-    fn as_slice(&self) -> &[u8] {
-        &self.0
-    }
-}
-
-impl RamBank {
-    fn as_slice(&self) -> &[u8] {
-        &self.0
-    }
-
-    fn as_mut_slice(&mut self) -> &mut [u8] {
-        &mut self.0
-    }
-}

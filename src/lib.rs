@@ -13,7 +13,6 @@ use std::{
 use twox_hash::xxh3;
 
 use enumset::EnumSet;
-use mmu::Memory;
 pub use ppu::Color;
 pub use ppu::Mode;
 use serde::{Deserialize, Serialize};
@@ -110,24 +109,23 @@ impl Emulator {
     }
 
     pub fn set_pressed_buttons(&mut self, pressed: EnumSet<joypad::Button>) {
-        self.cpu.mmu.set_pressed_buttons(pressed);
+        self.cpu.mmu.pressed_buttons = pressed;
     }
 
     pub fn resolve_display(&self) -> [[Color; 160]; 144] {
-        let display = self.cpu.mmu.ppu_as_ref().last_full_frame;
-        display.map(|line| line.colors())
+        *self.cpu.mmu.ppu.last_full_frame
     }
 
     pub fn dbg_resolve_window(&self) -> [[Color; 256]; 256] {
-        self.cpu.mmu.ppu_as_ref().dbg_resolve_window()
+        self.cpu.mmu.ppu.dbg_resolve_window()
     }
 
     pub fn dbg_resolve_background(&self) -> [[Color; 256]; 256] {
-        self.cpu.mmu.ppu_as_ref().dbg_resolve_background()
+        self.cpu.mmu.ppu.dbg_resolve_background()
     }
 
     pub fn dbg_resolve_obj_layer(&self) -> [[Color; 176]; 176] {
-        self.cpu.mmu.ppu_as_ref().dbg_resolve_objects()
+        self.cpu.mmu.ppu.dbg_resolve_objects()
     }
 
     pub fn ppu_mode(&self) -> ppu::Mode {
@@ -167,5 +165,25 @@ mod test {
         }
         assert!(original.resolve_display() == loaded.resolve_display());
         assert!(rmp_serde::to_vec(&original).unwrap() == rmp_serde::to_vec(&loaded).unwrap());
+    }
+
+    /// Save states hold the fields of the emulator's structs in order, without names. So adding,
+    /// removing or reordering a saved field breaks old save states. This test catches most
+    /// such changes, but not swapped fields with equal values, or changes in MBC1 or MBC3 state.
+    /// If the break is intended, replace the file with a new state saved after 300 frames.
+    #[test]
+    fn old_save_state_still_loads() {
+        let rom = include_bytes!("../roms/dmg-acid2.gb");
+        let save = include_bytes!("../tests/fixtures/dmg-acid2-300-frames.sav.zst");
+        let mut loaded = Emulator::load_save_state(rom, Path::new("old.sav.zst"), save).unwrap();
+        let mut fresh = Emulator::for_rom(rom, Path::new("dmg-acid2.gb"));
+        for _ in 0..300 {
+            fresh.run_frame();
+        }
+        for _ in 0..2 {
+            loaded.run_frame();
+            fresh.run_frame();
+        }
+        assert!(loaded.resolve_display() == fresh.resolve_display());
     }
 }
