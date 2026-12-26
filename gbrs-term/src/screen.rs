@@ -1,6 +1,4 @@
-//! The terminal's size, and where things go on it: centring the game, and the "too small"
-//! message. Apart from reading the size, these are pure functions of it, so they are tested
-//! without a terminal.
+//! The terminal's size, and the "too small" message.
 
 use std::io::{self, Write};
 
@@ -34,29 +32,9 @@ impl Size {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Layout {
-    /// The game fits; its top-left corner goes at 0-based cell (`left`, `top`).
-    Fits { left: u16, top: u16 },
-    /// The terminal is smaller than the renderer needs.
-    TooSmall,
-}
-
-/// Centres a `need` = (columns, rows) area in a terminal of `size` = (columns, rows).
-pub fn layout(size: (u16, u16), need: (u16, u16)) -> Layout {
-    let ((cols, rows), (need_cols, need_rows)) = (size, need);
-    if cols < need_cols || rows < need_rows {
-        return Layout::TooSmall;
-    }
-    Layout::Fits {
-        left: (cols - need_cols) / 2,
-        top: (rows - need_rows) / 2,
-    }
-}
-
 /// Appends the "terminal too small" `lines`, centred and clipped to the terminal width.
-pub fn too_small_message(size: (u16, u16), lines: [&str; 2], out: &mut Vec<u8>) {
-    let (cols, rows) = size;
+pub fn too_small_message(size: Size, lines: [&str; 2], out: &mut Vec<u8>) {
+    let Size { cols, rows, .. } = size;
     let first_row = (rows / 2).saturating_sub(1);
     for (i, line) in lines.iter().enumerate() {
         let row = first_row + i as u16;
@@ -80,26 +58,24 @@ fn text_at(text: &str, col: u16, row: u16, cols: u16, out: &mut Vec<u8>) {
 mod tests {
     use super::*;
 
-    const NEED: (u16, u16) = (160, 72);
     const LINES: [&str; 2] = [
         "Needs 160x72, currently 80x24",
         "Enlarge the window or make the font smaller",
     ];
 
-    #[test]
-    fn layout_centres_or_reports_too_small() {
-        assert_eq!(layout((160, 72), NEED), Layout::Fits { left: 0, top: 0 });
-        assert_eq!(layout((200, 80), NEED), Layout::Fits { left: 20, top: 4 });
-        assert_eq!(layout((161, 73), NEED), Layout::Fits { left: 0, top: 0 });
-        assert_eq!(layout((159, 72), NEED), Layout::TooSmall);
-        assert_eq!(layout((160, 71), NEED), Layout::TooSmall);
-        assert_eq!(layout((0, 0), NEED), Layout::TooSmall);
+    fn size(cols: u16, rows: u16) -> Size {
+        Size {
+            cols,
+            rows,
+            width: 0,
+            height: 0,
+        }
     }
 
     #[test]
     fn too_small_message_is_centred() {
         let mut out = Vec::new();
-        too_small_message((80, 24), LINES, &mut out);
+        too_small_message(size(80, 24), LINES, &mut out);
         let text = String::from_utf8(out).unwrap();
         // "Needs 160x72, currently 80x24" is 29 characters: (80 - 29) / 2 = 25.
         assert!(text.starts_with("\x1b[12;26HNeeds 160x72, currently 80x24\x1b[13;"));
@@ -110,7 +86,7 @@ mod tests {
         for cols in 0..60 {
             for rows in 0..4 {
                 let mut out = Vec::new();
-                too_small_message((cols, rows), LINES, &mut out);
+                too_small_message(size(cols, rows), LINES, &mut out);
                 let text = String::from_utf8(out).unwrap();
                 // Each piece starts with a cursor move "ESC[row;colH" followed by plain text.
                 for piece in text.split('\x1b').skip(1) {
