@@ -78,8 +78,6 @@ pub fn placement(size: Size) -> Option<Placement> {
 pub struct Kitty {
     /// The PNG palette: RGB for each shade.
     palette: Vec<u8>,
-    /// The frame and placement the terminal shows, or `None` if the next draw must send it.
-    drawn: Option<Box<(Frame, Placement)>>,
     /// Scaled pixels, 4 per byte, reused between frames.
     pixels: Vec<u8>,
 }
@@ -88,22 +86,12 @@ impl Kitty {
     pub fn new(palette: [Rgb; 4]) -> Self {
         Kitty {
             palette: palette.iter().flat_map(|&(r, g, b)| [r, g, b]).collect(),
-            drawn: None,
             pixels: Vec::new(),
         }
     }
 
-    /// Forget what the terminal shows, so the next `draw` sends the picture.
-    pub fn invalidate(&mut self) {
-        self.drawn = None;
-    }
-
-    /// Appends the bytes that show `frame` at `place`, unless the terminal already shows it.
-    /// The caller must send everything appended to the terminal.
+    /// Appends the bytes that show `frame` at `place`.
     pub fn draw(&mut self, frame: &Frame, place: Placement, out: &mut Vec<u8>) {
-        if self.drawn.as_deref() == Some(&(*frame, place)) {
-            return;
-        }
         scale(
             frame,
             place.width as usize,
@@ -117,7 +105,6 @@ impl Kitty {
         write!(out, "\x1b[{};{}H", place.row + 1, place.col + 1).unwrap();
         let keys = format!("a=T,f=100,t=d,i=1,p=1,q=2,C=1,X={},Y={}", place.x, place.y);
         command(&keys, &png, out);
-        self.drawn = Some(Box::new((*frame, place)));
     }
 }
 
@@ -346,12 +333,11 @@ mod tests {
     }
 
     #[test]
-    fn draw_sends_only_changed_frames() {
+    fn draw_sends_the_picture_at_its_placement() {
         let mut kitty = Kitty::new(crate::render::Palette::Green.colors());
         let place = placement(size(120, 45, 1200, 900)).unwrap();
-        let mut frame = test_frame();
         let mut out = Vec::new();
-        kitty.draw(&frame, place, &mut out);
+        kitty.draw(&test_frame(), place, &mut out);
         assert!(out.starts_with(b"\x1b[1;11H\x1b_Ga=T,f=100,t=d,i=1,p=1,q=2,C=1,X=0,Y=0,m="));
         let commands = parse_commands(&out[b"\x1b[1;11H".len()..]);
         let payload: String = commands.iter().map(|(_, p)| p.as_str()).collect();
@@ -360,28 +346,5 @@ mod tests {
             .unwrap();
         let info = png::Decoder::new(png.as_slice()).read_info().unwrap();
         assert_eq!((info.info().width, info.info().height), (1000, 900));
-
-        // Unchanged: nothing. Changed frame, new placement, or invalidated: sent again.
-        out.clear();
-        kitty.draw(&frame, place, &mut out);
-        assert!(out.is_empty());
-        frame[0][0] = Color::Black;
-        kitty.draw(&frame, place, &mut out);
-        assert!(!out.is_empty());
-        out.clear();
-        kitty.draw(
-            &frame,
-            placement(size(80, 50, 800, 1000)).unwrap(),
-            &mut out,
-        );
-        assert!(!out.is_empty());
-        out.clear();
-        kitty.invalidate();
-        kitty.draw(
-            &frame,
-            placement(size(80, 50, 800, 1000)).unwrap(),
-            &mut out,
-        );
-        assert!(!out.is_empty());
     }
 }

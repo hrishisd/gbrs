@@ -15,12 +15,10 @@ use anyhow::Context;
 use clap::Parser;
 use crossterm::event::{self, Event, KeyEventKind};
 
-use halfblock::HalfBlock;
 use input::{Action, HeldKeys};
-use kitty::Kitty;
-use render::{Choice, Frame, Palette, Renderer};
+use render::{Choice, Palette, Screen};
 use screen::Size;
-use terminal::{Terminal, Writer, BEGIN_FRAME, END_FRAME};
+use terminal::{Terminal, Writer};
 
 /// Real hardware runs one frame of `CYCLES_PER_FRAME` cycles at 4194304 Hz (about 59.73 fps).
 const FRAME_DURATION: Duration =
@@ -121,19 +119,10 @@ fn play(
     // restored.
     let terminal = Terminal::setup(choice).context("Failed to set up the terminal")?;
     let mut writer = Writer::spawn();
-    let mut renderer = if terminal.use_graphics {
-        Renderer::Kitty(Kitty::new(palette.colors()))
-    } else {
-        Renderer::HalfBlock(HalfBlock::new(
-            palette.colors(),
-            halfblock::truecolor_supported(),
-        ))
-    };
+    let mut screen = Screen::new(terminal.use_graphics, palette, Size::current()?);
 
     let mut keys = HeldKeys::new(terminal.has_release_events);
     let mut stats = Stats::default();
-    let mut last_size = None;
-    let mut repaint = true;
     let mut fast_forward = false;
     let start = Instant::now();
     let mut next_frame = start;
@@ -168,17 +157,11 @@ fn play(
 
         stats.ticks += 1;
 
-        // Any resize means a full clear and repaint. Checking every frame is one cheap
-        // ioctl, and catches resizes however they happen.
-        let size = Size::current()?;
-        if last_size != Some(size) {
-            last_size = Some(size);
-            repaint = true;
-        }
+        // Checking every frame is one cheap ioctl, and catches resizes however they happen.
+        screen.resize(Size::current()?);
 
         // Emulation pauses while the game doesn't fit.
-        let fits = renderer.fits(size);
-        if fits {
+        if screen.fits() {
             emu.set_pressed_buttons(keys.pressed(Instant::now()));
             // Fast forward: emulate several frames and draw the last. Stop early after half a
             // frame time, to leave the other half for input and drawing on a slow computer.
@@ -196,16 +179,10 @@ fn play(
         }
 
         // Draw, unless the terminal is still busy with the previous frame.
-        match writer.idle_buffer()? {
-            Some(mut buffer) => {
-                let frame = emu.resolve_display();
-                draw(&mut buffer, &mut renderer, &frame, fits, size, repaint);
-                repaint = false;
-                if !buffer.is_empty() {
-                    stats.frames_written += 1;
-                    stats.bytes_written += buffer.len() as u64;
-                }
-                writer.send(buffer);
+        match writer.write(|out| screen.draw(&emu.resolve_display(), out))? {
+            Some(bytes) => {
+                stats.frames_written += (bytes > 0) as u64;
+                stats.bytes_written += bytes as u64;
             }
             None => stats.skipped_frames += 1,
         }
@@ -213,34 +190,5 @@ fn play(
         // Keep a steady 59.73 Hz, but don't rush to catch up after falling behind.
         next_frame += FRAME_DURATION;
         next_frame = next_frame.max(Instant::now());
-    }
-}
-
-/// Appends to `out` everything that brings the terminal up to date with `frame`, as one
-/// synchronized update. Appends nothing if the screen is unchanged. `repaint` clears the screen
-/// and draws everything.
-fn draw(
-    out: &mut Vec<u8>,
-    renderer: &mut Renderer,
-    frame: &Frame,
-    fits: bool,
-    size: Size,
-    repaint: bool,
-) {
-    let begin = out.len();
-    out.extend_from_slice(BEGIN_FRAME);
-    let start = out.len();
-    if repaint {
-        renderer.clear(out);
-    }
-    if fits {
-        renderer.draw(frame, size, out);
-    } else if repaint {
-        renderer.too_small_message(size, out);
-    }
-    if out.len() == start {
-        out.truncate(begin); // Nothing changed: write nothing at all.
-    } else {
-        out.extend_from_slice(END_FRAME);
     }
 }

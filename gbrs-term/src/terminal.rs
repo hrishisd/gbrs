@@ -233,19 +233,19 @@ fn install_panic_hook() {
 
 /// Writes frames to stdout on its own thread, so a slow terminal never stalls emulation.
 ///
-/// There is exactly one buffer. It is either here (the terminal has taken the last frame,
+/// There is exactly one buffer. It is either in `idle` (the terminal has taken the last frame,
 /// so we may draw another) or with the writer thread (still writing; skip this frame).
 pub struct Writer {
-    idle_buffer: Option<Vec<u8>>,
     to_thread: Option<Sender<Vec<u8>>>,
-    from_thread: Receiver<io::Result<Vec<u8>>>,
+    idle: Receiver<io::Result<Vec<u8>>>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Writer {
     pub fn spawn() -> Writer {
         let (to_thread, frames) = mpsc::channel::<Vec<u8>>();
-        let (give_back, from_thread) = mpsc::channel();
+        let (give_back, idle) = mpsc::channel();
+        let _ = give_back.send(Ok(Vec::with_capacity(64 * 1024)));
         let thread = thread::spawn(move || {
             for mut buffer in frames {
                 let mut out = io::stdout().lock();
@@ -262,37 +262,30 @@ impl Writer {
             }
         });
         Writer {
-            idle_buffer: Some(Vec::with_capacity(64 * 1024)),
             to_thread: Some(to_thread),
-            from_thread,
+            idle,
             thread: Some(thread),
         }
     }
 
-    /// Returns an empty buffer if the terminal has taken the whole previous frame, or `None`
-    /// if it is still busy. Return the buffer with `send`.
-    pub fn idle_buffer(&mut self) -> io::Result<Option<Vec<u8>>> {
-        if self.idle_buffer.is_none() {
-            match self.from_thread.try_recv() {
-                Ok(result) => self.idle_buffer = Some(result?),
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    return Err(io::Error::other("terminal writer thread stopped"));
-                }
+    /// Writes what `draw` appends to its empty buffer, and returns how many bytes that is.
+    /// Returns `None`, without calling `draw`, if the terminal is still busy with the last frame.
+    pub fn write(&mut self, draw: impl FnOnce(&mut Vec<u8>)) -> io::Result<Option<usize>> {
+        let mut buffer = match self.idle.try_recv() {
+            Ok(result) => result?,
+            Err(TryRecvError::Empty) => return Ok(None),
+            Err(TryRecvError::Disconnected) => {
+                return Err(io::Error::other("terminal writer thread stopped"));
             }
-        }
-        Ok(self.idle_buffer.take())
-    }
-
-    /// Hands `buffer` to the writer thread; an empty buffer is just kept for next time.
-    pub fn send(&mut self, buffer: Vec<u8>) {
-        if buffer.is_empty() {
-            self.idle_buffer = Some(buffer);
-        } else if let Some(to_thread) = &self.to_thread {
+        };
+        draw(&mut buffer);
+        let len = buffer.len();
+        if let Some(to_thread) = &self.to_thread {
             // The thread only stops after we drop `to_thread`, or on a panic that the panic
             // hook already reported, so a failed send can be ignored.
             let _ = to_thread.send(buffer);
         }
+        Ok(Some(len))
     }
 }
 

@@ -17,10 +17,17 @@ use std::io::Write;
 use gbrs::Color;
 
 use crate::render::{Frame, Rgb};
+use crate::screen::Size;
 
 /// Terminal cells needed to show the whole screen.
 pub const COLS: u16 = 160;
 pub const ROWS: u16 = 72;
+
+/// The 0-based cell (left, top) that centres the screen in the terminal, if it fits.
+pub fn origin(size: Size) -> Option<(u16, u16)> {
+    let (x, y) = (size.cols.checked_sub(COLS)?, size.rows.checked_sub(ROWS)?);
+    Some((x / 2, y / 2))
+}
 
 /// The two pixels in one cell: (top, bottom).
 type Cell = (Color, Color);
@@ -40,8 +47,6 @@ pub struct HalfBlock {
     fg_params: [String; 4],
     /// Same for the background, e.g. `48;2;224;248;208` or `48;5;194`.
     bg_params: [String; 4],
-    /// The frame the terminal is showing, or `None` if the next draw must repaint everything.
-    drawn: Option<Box<Frame>>,
     /// Colours the terminal has selected right now, or `None` if unknown.
     fg: Option<Color>,
     bg: Option<Color>,
@@ -62,34 +67,31 @@ impl HalfBlock {
         HalfBlock {
             fg_params: params(38),
             bg_params: params(48),
-            drawn: None,
             fg: None,
             bg: None,
         }
     }
 
-    /// Forget what the terminal is showing, so the next `draw` repaints every cell.
-    /// Call this after the screen was cleared or the colours were reset.
-    pub fn invalidate(&mut self) {
-        self.drawn = None;
-        self.fg = None;
-        self.bg = None;
-    }
-
-    /// Appends to `out` the bytes that update the terminal from the previously drawn frame to
-    /// `frame`, with the screen's top-left corner at 0-based cell (`left`, `top`).
-    /// Appends nothing if the frame is unchanged.
-    ///
-    /// The caller must send everything appended to the terminal, because the encoder now
-    /// assumes the terminal shows `frame`.
-    pub fn draw(&mut self, frame: &Frame, left: u16, top: u16, out: &mut Vec<u8>) {
+    /// Appends to `out` the bytes that update the terminal from `shown` to `frame`, with the
+    /// screen's top-left corner at 0-based cell (`left`, `top`). `shown` is `None` after the
+    /// terminal was cleared and its colours reset: then every cell is drawn.
+    pub fn draw(
+        &mut self,
+        shown: Option<&Frame>,
+        frame: &Frame,
+        (left, top): (u16, u16),
+        out: &mut Vec<u8>,
+    ) {
+        if shown.is_none() {
+            (self.fg, self.bg) = (None, None);
+        }
         for row in 0..ROWS as usize {
             // The column the cursor is on after the last glyph we wrote in this row, if any.
             let mut cursor: Option<usize> = None;
             for col in 0..COLS as usize {
                 let cell = cell_at(frame, row, col);
-                if let Some(drawn) = &self.drawn {
-                    let changed = |c: usize| cell_at(drawn, row, c) != cell_at(frame, row, c);
+                if let Some(shown) = shown {
+                    let changed = |c: usize| cell_at(shown, row, c) != cell_at(frame, row, c);
                     // Skip unchanged cells, but re-print a short gap between changed cells:
                     // that is cheaper than a cursor jump over it.
                     let gap_end = (col + REPRINT_GAP + 1).min(COLS as usize);
@@ -113,10 +115,6 @@ impl HalfBlock {
                 out.extend_from_slice(glyph.as_bytes());
                 cursor = Some(col + 1);
             }
-        }
-        match &mut self.drawn {
-            Some(drawn) => **drawn = *frame,
-            None => self.drawn = Some(Box::new(*frame)),
         }
     }
 
@@ -336,9 +334,9 @@ pub mod tests {
         frame
     }
 
-    fn draw(encoder: &mut HalfBlock, frame: &Frame, left: u16, top: u16) -> Vec<u8> {
+    fn draw(encoder: &mut HalfBlock, shown: Option<&Frame>, frame: &Frame) -> Vec<u8> {
         let mut out = Vec::new();
-        encoder.draw(frame, left, top, &mut out);
+        encoder.draw(shown, frame, (0, 0), &mut out);
         out
     }
 
@@ -353,7 +351,7 @@ pub mod tests {
                     let frame = random_frame(seed, flat);
                     let mut encoder = HalfBlock::new(palette, truecolor);
                     let mut term = TestTerminal::new(160, 72, truecolor);
-                    term.feed(&draw(&mut encoder, &frame, 0, 0));
+                    term.feed(&draw(&mut encoder, None, &frame));
                     term.assert_shows(&frame, palette, 0, 0);
                 }
             }
@@ -361,25 +359,21 @@ pub mod tests {
     }
 
     #[test]
-    fn unchanged_frame_costs_zero_bytes() {
-        let frame = random_frame(4, true);
-        let mut encoder = HalfBlock::new(Palette::Green.colors(), true);
-        assert!(!draw(&mut encoder, &frame, 0, 0).is_empty());
-        assert!(draw(&mut encoder, &frame, 0, 0).is_empty());
-    }
-
-    #[test]
-    fn invalidate_forces_a_full_repaint() {
-        let palette = Palette::Gray.colors();
-        let frame = random_frame(5, true);
-        for truecolor in MODES {
-            let mut encoder = HalfBlock::new(palette, truecolor);
-            draw(&mut encoder, &frame, 0, 0);
-            encoder.invalidate();
-            let mut term = TestTerminal::new(160, 72, truecolor);
-            term.feed(&draw(&mut encoder, &frame, 0, 0));
-            term.assert_shows(&frame, palette, 0, 0);
-        }
+    fn origin_centres_or_reports_too_small() {
+        let at = |cols, rows| {
+            origin(Size {
+                cols,
+                rows,
+                width: 0,
+                height: 0,
+            })
+        };
+        assert_eq!(at(160, 72), Some((0, 0)));
+        assert_eq!(at(200, 80), Some((20, 4)));
+        assert_eq!(at(161, 73), Some((0, 0)));
+        assert_eq!(at(159, 72), None);
+        assert_eq!(at(160, 71), None);
+        assert_eq!(at(0, 0), None);
     }
 
     #[test]
@@ -389,20 +383,22 @@ pub mod tests {
             let mut encoder = HalfBlock::new(palette, truecolor);
             let mut term = TestTerminal::new(160, 72, truecolor);
             let mut frame = random_frame(6, true);
-            term.feed(&draw(&mut encoder, &frame, 0, 0));
+            term.feed(&draw(&mut encoder, None, &frame));
 
+            let shown = frame;
             // Change a few scattered pixels: the update must be small and still exact.
             for (x, y) in [(0, 0), (159, 143), (80, 71), (81, 71), (10, 100)] {
                 frame[y][x] = ALL[(frame[y][x] as usize + 1) % 4];
             }
-            let update = draw(&mut encoder, &frame, 0, 0);
+            let update = draw(&mut encoder, Some(&shown), &frame);
             assert!(update.len() < 200, "update was {} bytes", update.len());
             term.feed(&update);
             term.assert_shows(&frame, palette, 0, 0);
 
             // A completely different frame, still exact.
+            let shown = frame;
             let frame = random_frame(7, false);
-            term.feed(&draw(&mut encoder, &frame, 0, 0));
+            term.feed(&draw(&mut encoder, Some(&shown), &frame));
             term.assert_shows(&frame, palette, 0, 0);
         }
     }
@@ -415,7 +411,9 @@ pub mod tests {
             let mut encoder = HalfBlock::new(palette, truecolor);
             // TestTerminal panics on writes outside its 170x80 screen.
             let mut term = TestTerminal::new(170, 80, truecolor);
-            term.feed(&draw(&mut encoder, &frame, 5, 4));
+            let mut out = Vec::new();
+            encoder.draw(None, &frame, (5, 4), &mut out);
+            term.feed(&out);
             term.assert_shows(&frame, palette, 5, 4);
             let painted = term.cells.iter().flatten().filter(|c| c.is_some()).count();
             assert_eq!(painted, 160 * 72);
@@ -443,7 +441,7 @@ pub mod tests {
     fn exact_bytes_for_a_blank_screen() {
         let frame = [[Color::White; 160]; 144];
         let mut encoder = HalfBlock::new(Palette::Green.colors(), true);
-        let out = draw(&mut encoder, &frame, 0, 0);
+        let out = draw(&mut encoder, None, &frame);
         // Each row: one cursor move, then 160 spaces. Only the first row selects the colour.
         let mut want = b"\x1b[1;1H\x1b[48;2;224;248;208m".to_vec();
         want.extend([b' '; 160]);
@@ -464,7 +462,7 @@ pub mod tests {
         frame[0][0] = Color::Black;
         frame[1][1] = Color::Black;
         let mut encoder = HalfBlock::new(Palette::Gray.colors(), true);
-        let out = String::from_utf8(draw(&mut encoder, &frame, 0, 0)).unwrap();
+        let out = String::from_utf8(draw(&mut encoder, None, &frame)).unwrap();
         assert!(out.starts_with("\x1b[1;1H\x1b[38;2;0;0;0;48;2;255;255;255m▀▄ "));
     }
 
@@ -473,7 +471,7 @@ pub mod tests {
         let mut frame = [[Color::White; 160]; 144];
         frame[0][0] = Color::Black;
         let mut encoder = HalfBlock::new(Palette::Green.colors(), false);
-        let out = String::from_utf8(draw(&mut encoder, &frame, 0, 0)).unwrap();
+        let out = String::from_utf8(draw(&mut encoder, None, &frame)).unwrap();
         assert!(out.starts_with("\x1b[1;1H\x1b[38;5;233;48;5;194m▀ "));
     }
 }
