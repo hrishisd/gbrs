@@ -97,14 +97,25 @@ impl Emulator {
         self.cpu.step()
     }
 
-    /// Execute instructions until at least [`CYCLES_PER_FRAME`] cycles have elapsed.
+    /// Execute instructions until the PPU finishes a picture, i.e. until VBlank starts.
     ///
-    /// The last instruction may overshoot the frame boundary by a few cycles; the overshoot is
-    /// not carried over to the next call.
+    /// Many games read the buttons at the start of VBlank. So a game sees buttons set before a call
+    /// right away, and they can already affect the picture finished by that call.
+    ///
+    /// While the LCD is off there are no pictures, and this runs for about one frame's time.
     pub fn run_frame(&mut self) {
-        let mut cycles: u32 = 0;
-        while cycles < CYCLES_PER_FRAME {
+        // Only reached if the LCD is off or was just switched on. This is one line longer than a
+        // frame because the last instruction can overshoot.
+        const MAX_CYCLES: u32 = CYCLES_PER_FRAME + 456;
+        let mut cycles = 0;
+        let mut was_vblank = self.ppu_mode() == Mode::VerticalBlank;
+        while cycles < MAX_CYCLES {
             cycles += self.step() as u32;
+            let is_vblank = self.ppu_mode() == Mode::VerticalBlank;
+            if is_vblank && !was_vblank {
+                break;
+            }
+            was_vblank = is_vblank;
         }
     }
 
@@ -185,5 +196,42 @@ mod test {
             fresh.run_frame();
         }
         assert!(loaded.resolve_display() == fresh.resolve_display());
+    }
+
+    /// A game that reads the buttons when VBlank starts shows a press in the very next picture.
+    #[test]
+    fn button_press_shows_in_the_next_picture() {
+        let mut rom = include_bytes!("../roms/dmg-acid2.gb").to_vec();
+        rom[0x100..0x104].copy_from_slice(&[0x00, 0xC3, 0x50, 0x01]); // NOP; JP $0150
+        #[rustfmt::skip]
+        let program = [
+            0xF0, 0x44, 0xFE, 144, 0x20, 0xFA, // wait until LY == 144: VBlank starts
+            0x3E, 0x10, 0xE0, 0x00,            // select the buttons (not the D-pad)
+            0xF0, 0x00, 0xE6, 0x01,            // A = 0 if the A button is pressed, else 1
+            0x3D,                              // DEC A: $FF if pressed, else 0
+            0xE0, 0x47,                        // background palette: all black or all white
+            0xF0, 0x44, 0xFE, 144, 0x28, 0xFA, // wait until LY != 144
+            0x18, 0xE7,                        // JR $0150
+        ];
+        rom[0x150..0x150 + program.len()].copy_from_slice(&program);
+        let mut emu = Emulator::for_rom(&rom, Path::new("buttons.gb"));
+        for _ in 0..500 {
+            emu.run_frame(); // the boot ROM
+        }
+        // Whatever point of the frame the emulator is at, the first call lines it up.
+        for start in 0..20 {
+            emu.set_pressed_buttons(EnumSet::empty());
+            emu.run_frame();
+            emu.run_frame();
+            assert!(emu.resolve_display()[143][0] == Color::White);
+            let mut cycles = 0;
+            while cycles < start * CYCLES_PER_FRAME / 20 {
+                cycles += emu.step() as u32;
+            }
+            emu.run_frame();
+            emu.set_pressed_buttons(joypad::Button::A.into());
+            emu.run_frame();
+            assert!(emu.resolve_display()[143][0] == Color::Black);
+        }
     }
 }
