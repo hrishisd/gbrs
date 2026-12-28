@@ -356,6 +356,7 @@ impl Memory for Mmu {
                 if !lcd_enable {
                     // turn ppu off
                     self.ppu.line = 0;
+                    self.ppu.window_line = 0;
                     self.ppu.mode = ppu::Mode::HorizontalBlank;
                     self.ppu.cycles_in_mode = 0
                 }

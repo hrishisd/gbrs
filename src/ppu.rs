@@ -18,6 +18,12 @@ pub struct Ppu {
     pub last_full_frame: Box<Frame>,
     #[serde(skip, default = "blank_frame")]
     lcd_display: Box<Frame>,
+    /// The next row of the window to draw. It only advances on lines that show the window, so if a
+    /// game hides the window for a few lines, the window continues where it stopped.
+    ///
+    /// Not in save states: a state loaded in the middle of a frame can draw one wrong frame.
+    #[serde(skip)]
+    pub(crate) window_line: u8,
     pub vram_tile_data: VRamTileData,
     /// At address 0x9800
     pub lo_tile_map: TileMap,
@@ -126,6 +132,7 @@ impl Ppu {
                 palette: ObjColorPaletteIdx::Zero,
             }; 40],
             lcd_display: blank_frame(),
+            window_line: 0,
             last_full_frame: blank_frame(),
         }
     }
@@ -258,6 +265,7 @@ impl Ppu {
                     self.line += 1;
                     if self.line == 154 {
                         self.line = 0;
+                        self.window_line = 0;
                         self.mode = Mode::ScanlineOAM;
                     }
                     if self.should_trigger_lyc_interrupt() {
@@ -270,7 +278,7 @@ impl Ppu {
     }
 
     /// Draw the current line of the LCD.
-    fn draw_scan_line(&self) -> [Color; 160] {
+    fn draw_scan_line(&mut self) -> [Color; 160] {
         // Objects can be hidden behind any background or window pixel that isn't color id 0.
         let mut bg_ids = [ColorId::Id0; 160];
         let mut colors = [Color::White; 160];
@@ -285,7 +293,8 @@ impl Ppu {
                 let window_map = self.tile_map(self.window_tile_map_select);
                 let window_pixels = &mut bg_ids[wx.saturating_sub(7) as usize..];
                 let first_col = 7u8.saturating_sub(wx);
-                self.draw_tile_map_row(window_map, first_col, self.line - wy, window_pixels);
+                self.draw_tile_map_row(window_map, first_col, self.window_line, window_pixels);
+                self.window_line += 1;
             }
             colors = bg_ids.map(|id| self.bg_color_palette.lookup(id));
         }
@@ -336,10 +345,10 @@ impl Ppu {
         objs.sort_by_key(|(obj, _)| obj.x_pos);
         for (obj, row) in objs.into_iter().rev() {
             let row = if obj.y_flip { height - 1 - row } else { row };
-            let tile_idx = if row < 8 {
-                obj.tile_idx
-            } else {
-                obj.tile_idx | 1
+            // A 16 pixel high object is an even tile with the next odd tile below it.
+            let tile_idx = match self.obj_size {
+                ObjSize::Dim8x8 => obj.tile_idx,
+                ObjSize::Dim8x16 => (obj.tile_idx & 0xFE) | (row / 8),
             };
             let tile = self.vram_tile_data.get_tile_from_0x8000(tile_idx);
             let mut color_ids = tile.lines[row as usize % 8].color_ids();
