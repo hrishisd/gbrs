@@ -4,7 +4,10 @@
 //!
 //! Terminals smooth pictures when they scale them, which blurs the pixels. So we scale the
 //! frame ourselves (nearest neighbour) to the exact size the picture is shown at, and the
-//! terminal draws it 1:1. Each changed frame is sent as a 2-bit PNG that replaces image 1.
+//! terminal draws it 1:1.
+//!
+//! The picture is split into horizontal bands, each sent as a 2-bit PNG. Only bands that changed
+//! are sent, so the terminal doesn't have to decode and upload the others again.
 
 use std::io::Write;
 
@@ -17,8 +20,11 @@ use crate::screen::Size;
 /// (query only: nothing is stored or shown). Supporting terminals reply `ESC _Gi=31;OK ESC \`.
 pub const QUERY: &[u8] = b"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\";
 
-/// Deletes our picture and frees its memory in the terminal.
-pub const DELETE: &[u8] = b"\x1b_Ga=d,d=I,i=1,q=2\x1b\\";
+/// Deletes all pictures on the screen and frees their memory in the terminal.
+pub const DELETE: &[u8] = b"\x1b_Ga=d,d=A,q=2\x1b\\";
+
+/// How many bands the picture is split into. They have image ids 1 to `BANDS`, from the top.
+const BANDS: usize = 9;
 
 /// The protocol's maximum payload per escape sequence, in base64 bytes.
 const CHUNK: usize = 4096;
@@ -44,6 +50,10 @@ pub struct Placement {
     /// Picture size in pixels.
     pub width: u32,
     pub height: u32,
+    /// Height of a cell in pixels.
+    pub cell_height: u32,
+    /// How many bands to split the picture into: `BANDS`, or 1 if `cell_height` may be wrong.
+    pub bands: usize,
 }
 
 /// The largest 10:9 picture that fits the terminal, centred. `None` if it would be smaller than
@@ -72,6 +82,15 @@ pub fn placement(size: Size) -> Option<Placement> {
         y: y % cell_height,
         width,
         height,
+        cell_height,
+        // Ghostty counts leftover pixels below the last row as part of the terminal's height.
+        // They are less than a cell high, but if there are fewer rows than that, `cell_height`
+        // can come out too big, and the bands would not line up.
+        bands: if cell_height <= size.rows as u32 {
+            BANDS
+        } else {
+            1
+        },
     })
 }
 
@@ -90,21 +109,44 @@ impl Kitty {
         }
     }
 
-    /// Appends the bytes that show `frame` at `place`.
-    pub fn draw(&mut self, frame: &Frame, place: Placement, out: &mut Vec<u8>) {
-        scale(
-            frame,
-            place.width as usize,
-            place.height as usize,
-            &mut self.pixels,
-        );
-        let png = encode_png(&self.pixels, place.width, place.height, &self.palette);
-        // Move the cursor to the top-left cell, then show the picture there, offset by X/Y
-        // pixels. a=T: transmit and show, f=100: PNG, t=d: data in the escape sequence,
-        // i=1,p=1: replace our one picture, q=2: no replies, C=1: don't move the cursor.
-        write!(out, "\x1b[{};{}H", place.row + 1, place.col + 1).unwrap();
-        let keys = format!("a=T,f=100,t=d,i=1,p=1,q=2,C=1,X={},Y={}", place.x, place.y);
-        command(&keys, &png, out);
+    /// Appends the bytes that show `frame` at `place`. If `shown` is given, the terminal already
+    /// shows that frame there, and only bands that differ from it are sent.
+    pub fn draw(
+        &mut self,
+        shown: Option<&Frame>,
+        frame: &Frame,
+        place: Placement,
+        out: &mut Vec<u8>,
+    ) {
+        let (width, height) = (place.width as usize, place.height as usize);
+        scale(frame, width, height, &mut self.pixels);
+        let stride = width.div_ceil(4);
+        let band_rows = 144 / place.bands;
+        for band in 0..place.bands {
+            let rows = band * band_rows..(band + 1) * band_rows;
+            if shown.is_some_and(|shown| shown[rows.clone()] == frame[rows.clone()]) {
+                continue;
+            }
+            // The first row of the whole picture that shows row `row` of the frame; see `scale`.
+            let first = |row: usize| (row as u32 * place.height).div_ceil(144);
+            let (top, bottom) = (first(rows.start), first(rows.end));
+            let pixels = &self.pixels[top as usize * stride..bottom as usize * stride];
+            let png = encode_png(pixels, place.width, bottom - top, &self.palette);
+            // Move the cursor to the band's top-left cell, then show the band there, offset by
+            // X/Y pixels. a=T: transmit and show, f=100: PNG, t=d: data in the escape sequence,
+            // i=<band>,p=1: replace this band's picture, q=2: no replies, C=1: don't move the
+            // cursor.
+            let y = place.y + top;
+            let row = place.row as u32 + y / place.cell_height;
+            write!(out, "\x1b[{};{}H", row + 1, place.col + 1).unwrap();
+            let keys = format!(
+                "a=T,f=100,t=d,i={},p=1,q=2,C=1,X={},Y={}",
+                band + 1,
+                place.x,
+                y % place.cell_height
+            );
+            command(&keys, &png, out);
+        }
     }
 }
 
@@ -171,7 +213,10 @@ fn command(keys: &str, data: &[u8], out: &mut Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::{Palette, Screen};
     use gbrs::Color;
+    use std::collections::BTreeMap;
+    use std::path::Path;
 
     fn size(cols: u16, rows: u16, width: u16, height: u16) -> Size {
         Size {
@@ -332,19 +377,146 @@ mod tests {
         assert_eq!(decode(&payload), data);
     }
 
+    /// A model of a terminal that shows pictures. It understands only what we send.
+    struct TestTerminal {
+        size: Size,
+        /// Cell width and height in pixels.
+        cell: (usize, usize),
+        /// Image id to the picture's left, top, width, and packed pixels.
+        pictures: BTreeMap<usize, (usize, usize, usize, Vec<u8>)>,
+        /// How many pictures were sent.
+        received: usize,
+    }
+
+    impl TestTerminal {
+        fn feed(&mut self, out: &[u8]) {
+            let mut text = std::str::from_utf8(out).unwrap();
+            let mut cursor = (0, 0);
+            let mut keys = "";
+            let mut base64 = String::new();
+            while !text.is_empty() {
+                if let Some(csi) = text.strip_prefix("\x1b[") {
+                    let end = csi.find(|c: char| c.is_ascii_alphabetic()).unwrap();
+                    if csi[end..].starts_with('H') {
+                        let (row, col) = csi[..end].split_once(';').unwrap();
+                        cursor = (col.parse().unwrap(), row.parse().unwrap());
+                    }
+                    text = &csi[end + 1..];
+                    continue;
+                }
+                let command = text.strip_prefix("\x1b_G").expect("a CSI or a picture");
+                let (command, rest) = command.split_once("\x1b\\").unwrap();
+                text = rest;
+                if command == "a=d,d=A,q=2" {
+                    self.pictures.clear();
+                    continue;
+                }
+                let (chunk_keys, chunk) = command.split_once(';').unwrap();
+                if chunk_keys.starts_with("a=T,") {
+                    keys = chunk_keys;
+                }
+                base64.push_str(chunk);
+                if chunk_keys.contains("m=0") {
+                    self.show(cursor, keys, &std::mem::take(&mut base64));
+                }
+            }
+        }
+
+        fn show(&mut self, (col, row): (usize, usize), keys: &str, base64: &str) {
+            let key = |name: &str| -> usize {
+                let value = keys.split(',').find_map(|key| key.strip_prefix(name));
+                value.unwrap().parse().unwrap()
+            };
+            let png = base64::engine::general_purpose::STANDARD
+                .decode(base64)
+                .unwrap();
+            let mut decoder = png::Decoder::new(png.as_slice());
+            decoder.set_transformations(png::Transformations::IDENTITY);
+            let mut reader = decoder.read_info().unwrap();
+            let mut pixels = vec![0; reader.output_buffer_size()];
+            reader.next_frame(&mut pixels).unwrap();
+            let left = (col - 1) * self.cell.0 + key("X=");
+            let top = (row - 1) * self.cell.1 + key("Y=");
+            let width = reader.info().width as usize;
+            self.pictures.insert(key("i="), (left, top, width, pixels));
+            self.received += 1;
+        }
+
+        /// Asserts that every pixel of the terminal is right: `frame` scaled up at the expected
+        /// place, and nothing around it. Pictures must not overlap.
+        fn assert_shows(&self, frame: &Frame) {
+            const EMPTY: u8 = 0xFF;
+            let line = self.size.width as usize;
+            let mut screen = vec![EMPTY; line * self.size.height as usize];
+            for (left, top, width, pixels) in self.pictures.values() {
+                for y in 0..pixels.len() / width.div_ceil(4) {
+                    for x in 0..*width {
+                        let shown = &mut screen[(top + y) * line + left + x];
+                        assert_eq!(*shown, EMPTY, "pictures overlap");
+                        *shown = pixel(pixels, *width, x, y);
+                    }
+                }
+            }
+            let place = placement(self.size).unwrap();
+            let left = place.col as usize * self.cell.0 + place.x as usize;
+            let top = place.row as usize * self.cell.1 + place.y as usize;
+            let (width, height) = (place.width as usize, place.height as usize);
+            for (i, &shown) in screen.iter().enumerate() {
+                // Left of or above the picture these wrap around to a large number.
+                let (x, y) = ((i % line).wrapping_sub(left), (i / line).wrapping_sub(top));
+                let want = if x < width && y < height {
+                    frame[y * 144 / height][x * 160 / width] as u8
+                } else {
+                    EMPTY
+                };
+                assert_eq!(shown, want, "pixel {x},{y} of the picture");
+            }
+        }
+    }
+
+    /// Plays the boot ROM's scrolling logo and a test picture, in windows of several sizes, and
+    /// checks that the terminal always shows exactly the emulator's screen.
     #[test]
-    fn draw_sends_the_picture_at_its_placement() {
-        let mut kitty = Kitty::new(crate::render::Palette::Green.colors());
-        let place = placement(size(120, 45, 1200, 900)).unwrap();
-        let mut out = Vec::new();
-        kitty.draw(&test_frame(), place, &mut out);
-        assert!(out.starts_with(b"\x1b[1;11H\x1b_Ga=T,f=100,t=d,i=1,p=1,q=2,C=1,X=0,Y=0,m="));
-        let commands = parse_commands(&out[b"\x1b[1;11H".len()..]);
-        let payload: String = commands.iter().map(|(_, p)| p.as_str()).collect();
-        let png = base64::engine::general_purpose::STANDARD
-            .decode(payload)
-            .unwrap();
-        let info = png::Decoder::new(png.as_slice()).read_info().unwrap();
-        assert_eq!((info.info().width, info.info().height), (1000, 900));
+    fn terminal_shows_the_emulators_screen() {
+        let rom = include_bytes!("../../roms/dmg-acid2.gb");
+        let mut screen = Screen::new(true, Palette::Green, size(0, 0, 0, 0));
+        // Pictures stay when the size changes, until we delete them.
+        let mut terminal = TestTerminal {
+            size: size(0, 0, 0, 0),
+            cell: (0, 0),
+            pictures: BTreeMap::new(),
+            received: 0,
+        };
+        for (size, cell, bands) in [
+            (size(60, 30, 600, 600), (10, 20), BANDS),
+            // Bands start in the middle of cells, and pixels are left over below the last row.
+            (size(67, 46, 603, 890), (9, 19), BANDS),
+            // 30 pixels are left over, so the cell height looks like 40, not 38: one picture.
+            (size(40, 15, 800, 600), (20, 38), 1),
+        ] {
+            let mut emu = gbrs::Emulator::for_rom(rom, Path::new("dmg-acid2.gb")).unwrap();
+            (terminal.size, terminal.cell) = (size, cell);
+            let mut update = |terminal: &mut TestTerminal, frame: &Frame| {
+                let mut out = Vec::new();
+                screen.resize(size);
+                screen.draw(frame, &mut out);
+                terminal.received = 0;
+                terminal.feed(&out);
+                terminal.assert_shows(frame);
+                terminal.received
+            };
+            for _ in 0..60 {
+                for _ in 0..8 {
+                    emu.run_frame();
+                }
+                update(&mut terminal, &emu.resolve_display());
+            }
+            // Only the band with a changed pixel is sent.
+            let mut frame = emu.resolve_display();
+            assert_eq!(update(&mut terminal, &frame), 0);
+            frame[50][80] = Color::DarkGray;
+            assert_eq!(update(&mut terminal, &frame), 1);
+            assert_eq!(terminal.pictures.len(), bands);
+        }
     }
 }
